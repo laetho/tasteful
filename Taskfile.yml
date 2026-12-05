@@ -1,0 +1,93 @@
+# tasteful task runner.
+# Run `task` with no arguments to list the available tasks.
+version: '3'
+
+vars:
+  DOCS_OUT_DIR: docs
+  SKILL_OUT_DIR: agent-skills/go-tasteful
+
+tasks:
+  default:
+    # Bare `task` lists the available tasks instead of running a pipeline.
+    # Kept without a desc so it does not list itself.
+    cmds:
+      - task --list
+    silent: true
+
+  pipeline:
+    desc: Run the full pipeline (generate + test).
+    cmds:
+      - task: generate
+      - task: test
+
+  generate:
+    desc: Generate documentation and the agent skill from the CUE metadata.
+    cmds:
+      - go run ./cmd/gendocs
+
+  generate:icons:
+    desc: Regenerate the Phosphor icon table from the vendored regular SVGs.
+    cmds:
+      - go run ./cmd/genicons
+
+  check:icons:
+    desc: Fail if icons/phosphor/icons_gen.go is not up to date.
+    cmds:
+      - 'tmp=$(mktemp); cp icons/phosphor/icons_gen.go "$tmp"; go run ./cmd/genicons; cmp -s "$tmp" icons/phosphor/icons_gen.go || { echo "icons/phosphor/icons_gen.go is out of date; run task generate:icons"; exit 1; }; echo "generated icons are up to date"'
+
+  sync:icons:
+    desc: Update the vendored Phosphor SVGs from @phosphor-icons/core (VERSION=latest).
+    vars:
+      VERSION: '{{.VERSION | default "latest"}}'
+    cmds:
+      - go run ./cmd/syncicons -version {{.VERSION}}
+      - go run ./cmd/genicons
+      - go test ./icons/phosphor
+
+  check:icons:upstream:
+    desc: Report whether the vendored Phosphor set matches the newest upstream release.
+    cmds:
+      - go run ./cmd/syncicons -check
+
+  test:
+    desc: Vet and run all tests.
+    cmds:
+      - go vet ./...
+      - go test ./...
+
+  build:
+    desc: Build all packages.
+    cmds:
+      - go build ./...
+
+  demo:
+    desc: Launch the interactive windowed component showcase.
+    cmds:
+      - go run ./cmd/demo
+
+  demo:images:
+    desc: Render the component showcase to PNGs in demo/out/.
+    cmds:
+      - go run ./cmd/demo -images
+
+  demo:clean:
+    desc: Remove the rendered demo PNGs.
+    cmds:
+      - find demo/out -type f -delete
+
+  verify:generated:
+    desc: Regenerate docs and fail if the output is not up to date.
+    cmds:
+      - go run ./cmd/gendocs
+      - task: check:generated
+
+  check:generated:
+    desc: Fail if generated docs differ from the committed snapshot.
+    cmds:
+      - go run ./cmd/gendocs
+      - 'tmp=$(mktemp -d); cp -r {{.DOCS_OUT_DIR}} agent-skills "$tmp"/; go run ./cmd/gendocs; diff -r "$tmp/{{.DOCS_OUT_DIR}}" {{.DOCS_OUT_DIR}} || { echo "docs/ is out of date; run task generate"; exit 1; }; diff -r "$tmp/{{.SKILL_OUT_DIR}}" {{.SKILL_OUT_DIR}} || { echo "agent-skills/ is out of date; run task generate"; exit 1; }; rm -rf "$tmp"; echo "generated output is up to date"'
+
+  clean:
+    desc: Remove generated documentation and the agent skill.
+    cmds:
+      - rm -rf {{.DOCS_OUT_DIR}} {{.SKILL_OUT_DIR}}
