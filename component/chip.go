@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/chip"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Chip creates a chip styled with the Tasteful design language.

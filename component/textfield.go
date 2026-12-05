@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/textfield"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // TextField creates a text field styled with the Tasteful design language.

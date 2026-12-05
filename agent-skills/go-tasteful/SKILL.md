@@ -1,6 +1,6 @@
 ---
 name: go-tasteful
-description: Use the Tasteful Component Design System for gogpu/ui. Provides a theme (theme package) and styled component constructors (component). Trigger when building interfaces with gogpu/ui in the Tasteful design language.
+description: Use the Tasteful Component Design System for gogpu/ui. Provides the theme (root package) and styled component constructors (component). Trigger when building interfaces with gogpu/ui in the Tasteful design language.
 ---
 
 # go-tasteful
@@ -10,7 +10,7 @@ The Tasteful Component Design System for `gogpu/ui`: a violet accent, soft purpl
 ## Overview
 
 - Module: `github.com/laetho/tasteful`
-- Theme package: `github.com/laetho/tasteful/theme`
+- Theme: `github.com/laetho/tasteful` (root package)
 - Component package: `github.com/laetho/tasteful/component`
 - Components: 44
 
@@ -18,8 +18,8 @@ The Tasteful Component Design System for `gogpu/ui`: a violet accent, soft purpl
 
 ```go
 import (
+	"github.com/laetho/tasteful"
 	"github.com/laetho/tasteful/component"
-	"github.com/laetho/tasteful/theme"
 	"github.com/gogpu/ui/core/button"
 )
 

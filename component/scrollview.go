@@ -4,7 +4,7 @@ import (
 	"github.com/gogpu/ui/core/scrollview"
 	"github.com/gogpu/ui/widget"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // ScrollView creates a scroll view styled with the Tasteful design language.

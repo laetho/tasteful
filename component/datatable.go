@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/datatable"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // DataTable creates a data table styled with the Tasteful design language.

@@ -8,9 +8,9 @@ import (
 	"github.com/gogpu/ui/icon"
 	"github.com/gogpu/ui/primitives"
 
+	"github.com/laetho/tasteful"
 	"github.com/laetho/tasteful/component"
 	"github.com/laetho/tasteful/icons/phosphor"
-	"github.com/laetho/tasteful/theme"
 )
 
 // Icons from the gogpu/ui built-in set. The color defaults to the theme's text

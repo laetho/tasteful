@@ -19,8 +19,8 @@ import (
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
 
+	"github.com/laetho/tasteful"
 	"github.com/laetho/tasteful/component"
-	tasteful "github.com/laetho/tasteful/theme"
 )
 
 // smokeCase builds one component with a representative configuration.

@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/gridview"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // GridView creates a grid view styled with the Tasteful design language.

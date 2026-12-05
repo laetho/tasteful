@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/linechart"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // LineChart creates a line chart styled with the Tasteful design language.

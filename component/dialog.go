@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/dialog"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Dialog creates a dialog styled with the Tasteful design language.

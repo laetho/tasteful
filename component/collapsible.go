@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/collapsible"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Collapsible creates a collapsible section styled with the Tasteful design

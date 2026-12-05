@@ -8,7 +8,7 @@ import (
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/widget"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 func newTestSegmented(t *testing.T, opts ...SegmentedOption) (*segmentedWidget, widget.Context) {

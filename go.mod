@@ -1,6 +1,6 @@
 module github.com/laetho/tasteful
 
-go 1.27.4
+go 1.25.0
 
 require (
 	github.com/gogpu/gg v0.52.6

@@ -66,14 +66,14 @@ tasks:
       - go run ./cmd/demo
 
   demo:images:
-    desc: Render the component showcase to PNGs in demo/out/.
+    desc: Render the component showcase to PNGs in cmd/demo/out/.
     cmds:
       - go run ./cmd/demo -images
 
   demo:clean:
     desc: Remove the rendered demo PNGs.
     cmds:
-      - find demo/out -type f -delete
+      - find cmd/demo/out -type f -delete
 
   verify:generated:
     desc: Regenerate docs and fail if the output is not up to date.

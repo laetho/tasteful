@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/tabview"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // TabView creates a tab view styled with the Tasteful design language.

@@ -3,7 +3,7 @@
 // By default it launches a windowed gogpu/ui application that displays the
 // components interactively (a sidebar plus a scrollable two-column grid of
 // cards, one component per card). Pass -images to instead render the showcase
-// to PNGs in demo/out/light.png and demo/out/dark.png using the offscreen
+// to PNGs in cmd/demo/out/light.png and cmd/demo/out/dark.png using the offscreen
 // renderer.
 //
 // Usage (from the module root):
@@ -58,10 +58,10 @@ import (
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
 
+	"github.com/laetho/tasteful"
 	"github.com/laetho/tasteful/component"
 	"github.com/laetho/tasteful/icons/phosphor"
 	"github.com/laetho/tasteful/omarchy"
-	"github.com/laetho/tasteful/theme"
 )
 
 const (
@@ -197,7 +197,7 @@ func runWindowed(initial string) {
 	}
 }
 
-// renderImages renders the showcase to demo/out/{light,dark}.png.
+// renderImages renders the showcase to cmd/demo/out/{light,dark}.png.
 func renderImages() {
 	// The gg/gpu import registers a global GPU accelerator whose presence makes
 	// the offscreen rasterizer produce an empty (transparent) image. Shut it
@@ -205,7 +205,7 @@ func renderImages() {
 	// calls this function, so its GPU acceleration is unaffected.
 	gg.CloseAccelerator()
 
-	outDir := "demo/out"
+	outDir := "cmd/demo/out"
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		log.Fatal(err)
 	}

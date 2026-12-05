@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/popover"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Popover creates a popover styled with the Tasteful design language.

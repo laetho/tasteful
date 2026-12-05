@@ -7,7 +7,7 @@ import (
 	"github.com/gogpu/ui/icon"
 	"github.com/gogpu/ui/widget"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Icon size constants mirror a compact four-step scale (sm/md/lg/xl), expressed in

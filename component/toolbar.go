@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/toolbar"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Toolbar creates a toolbar styled with the Tasteful design language.

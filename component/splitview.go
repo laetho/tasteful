@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/splitview"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // SplitView creates a split view styled with the Tasteful design language.

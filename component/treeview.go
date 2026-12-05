@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/treeview"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // TreeView creates a tree view styled with the Tasteful design language.

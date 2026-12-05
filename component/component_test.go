@@ -9,8 +9,8 @@ import (
 	"github.com/gogpu/ui/offscreen"
 	"github.com/gogpu/ui/primitives"
 
+	"github.com/laetho/tasteful"
 	"github.com/laetho/tasteful/component"
-	"github.com/laetho/tasteful/theme"
 )
 
 // isBlank reports whether the image is entirely transparent.

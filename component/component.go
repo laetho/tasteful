@@ -16,7 +16,7 @@ import (
 	"github.com/gogpu/ui/core/checkbox"
 	"github.com/gogpu/ui/core/progress"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Button creates a button styled with the Tasteful design language.

@@ -12,18 +12,18 @@ agent skill. The runtime deliverable is Go painters and styled widget constructo
 | Package | Purpose |
 | --- | --- |
 | `omarchy` | Reads the active Omarchy desktop palette (`colors.toml`) and converts it into a Tasteful `ColorScheme` — `Discover()`, `Load(dir)`, `(*Palette).Scheme()`, `(*Palette).Theme()`. |
-| `theme` | The Tasteful theme: a `ColorScheme` (light + dark), a `Theme` with `AsTheme() *theme.Theme`, and per-component painters (`ButtonPainter`, `CheckboxPainter`, `BadgePainter`, `ProgressPainter`). |
+| `tasteful` | The module root: a `ColorScheme` (light + dark), a `Theme` with `AsTheme() *theme.Theme`, and per-component painters (`ButtonPainter`, `CheckboxPainter`, `BadgePainter`, `ProgressPainter`). |
 | `component` | Tasteful-styled convenience constructors that wire the matching painter by default. |
 | `cmd/gendocs` | Generates `docs/` and `agent-skills/go-tasteful/` from the CUE metadata in `cues/`. |
-| `cmd/demo` | Interactive showcase of every component (windowed app with a colour-set switcher in the sidebar: light, dark, and the desktop palette when one is available) plus `-images` PNG rendering into `demo/out/`. |
+| `cmd/demo` | Interactive showcase of every component (windowed app with a colour-set switcher in the sidebar: light, dark, and the desktop palette when one is available) plus `-images` PNG rendering into `cmd/demo/out/`. |
 | `cues/` | CUE source of truth: design tokens, component registry, and docs. |
 
 ## Getting started
 
 ```go
 import (
+	"github.com/laetho/tasteful"
 	"github.com/laetho/tasteful/component"
-	"github.com/laetho/tasteful/theme"
 	"github.com/gogpu/ui/core/button"
 )
 
@@ -137,10 +137,15 @@ cmd/gendocs/          docs + agent-skill generator
 cmd/genicons/         Phosphor icon table generator (reads the vendored SVGs)
 cmd/syncicons/        vendors the Phosphor SVGs from npm (integrity + provenance)
 omarchy/              reads the desktop palette (Omarchy colors.toml)
-theme/                theme, color scheme, and painters
+(module root)         theme, color scheme, and component painters
 component/            Tasteful-styled widget constructors
 icons/phosphor/       the Phosphor regular icon set, 1512 icons + vendored SVGs
-demo/out/             rendered showcase PNGs
+cmd/demo/out/         rendered showcase PNGs
 docs/                 generated markdown documentation
 agent-skills/go-tasteful/  generated agent skill
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE). The bundled Phosphor icon artwork is MIT; see
+`icons/phosphor/assets/LICENSE`.

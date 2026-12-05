@@ -8,8 +8,8 @@ import (
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
 
+	"github.com/laetho/tasteful"
 	"github.com/laetho/tasteful/component"
-	"github.com/laetho/tasteful/theme"
 )
 
 func ctx() widget.Context { return widget.NewContext() }

@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/dropdown"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Dropdown creates a dropdown styled with the Tasteful design language.

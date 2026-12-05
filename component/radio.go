@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/radio"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // RadioGroup creates a radio group styled with the Tasteful design language.

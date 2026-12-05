@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/docking"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // DockingHost creates a docking host styled with the Tasteful design language.

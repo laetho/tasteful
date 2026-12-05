@@ -10,7 +10,7 @@ an empty module to a running window.
 go get github.com/laetho/tasteful@latest
 ```
 
-The library targets `github.com/gogpu/ui` and Go 1.24 or newer. A desktop
+The library targets `github.com/gogpu/ui` and Go 1.25 or newer. A desktop
 backend is provided by `gogpu`, so a normal desktop build needs no extra
 system packages beyond what `gogpu` itself requires.
 
@@ -18,15 +18,15 @@ system packages beyond what `gogpu` itself requires.
 
 ```go
 import (
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 th := tasteful.New()      // light
 th = tasteful.NewDark()   // dark
 ```
 
-The import path is `.../theme` while the package is `tasteful`; refer to it as
-`tasteful.New()`. To apply a palette from outside the library, build a
+The module root is package `tasteful`, so the import path and the identifier
+agree: `tasteful.New()`. To apply a palette from outside the library, build a
 `tasteful.ColorScheme` and call `tasteful.FromScheme(scheme, dark)` — the
 `omarchy` package does exactly that for the desktop palette.
 

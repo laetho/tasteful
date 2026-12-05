@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/stripe"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // Stripe creates a stripe toolbar styled with the Tasteful design language.

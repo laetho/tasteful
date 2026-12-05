@@ -26,7 +26,7 @@ import (
 
 	"github.com/gogpu/ui/widget"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // ErrNotFound reports that no Omarchy theme directory could be located.

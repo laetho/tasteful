@@ -19,7 +19,7 @@ declared in `cues/`:
 | `cues/render.cue` | the `Render` structure that `cmd/gendocs` evaluates |
 
 **Land every change in CUE as you make it.** A token or value that changes in Go
-changes in the same commit as its `cues/` entry, keeping `theme/` and
+changes in the same commit as its `cues/` entry, keeping the root package and
 `cues/tokens.cue` in lockstep.
 
 When CUE cannot express something yet, extend the schema in `cues/lib.cue` and
@@ -49,7 +49,7 @@ Edit the source, run the generator, and commit the regenerated output with it.
 | `task build` | `go build ./...` |
 | `task pipeline` | generate + vet + test |
 | `task demo` | run the windowed showcase |
-| `task demo:images` | render `demo/out/{light,dark}.png` |
+| `task demo:images` | render `cmd/demo/out/{light,dark}.png` |
 | `task generate:icons` | rebuild `icons/phosphor/icons_gen.go` from the vendored SVGs |
 | `task check:icons` | fail if the icon table is stale |
 | `task sync:icons` | vendor a newer `@phosphor-icons/core` release, then regenerate |
@@ -60,10 +60,11 @@ Run these before calling work done: `gofmt -l .` (empty output), `go vet ./...`,
 ## Change a design token
 
 1. Update the entry in `cues/tokens.cue` (name, light, dark, description).
-2. Mirror it in `theme/`: colours in `theme/colors.go` `Light()` **and**
-   `Dark()`; radii in `theme/radii.go`; type in `theme/typography.go`; timings
-   in `theme/motion.go`.
-3. Use the token at the call site, so literals stay confined to `theme/`.
+2. Mirror it at the module root: colours in `colors.go` `Light()` **and**
+   `Dark()`; radii in `radii.go`; type in `typography.go`; timings in
+   `motion.go`.
+3. Use the token at the call site, so literals stay confined to the root
+   package.
 4. Run `task generate` and commit the regenerated docs with the change.
 
 CUE hex is `#RRGGBB` or `#RRGGBBAA`; a Go value built with
@@ -73,7 +74,7 @@ CUE hex is `#RRGGBB` or `#RRGGBBAA`; a Go value built with
 
 1. `cues/components.cue`: declare the component (name, tag, painter, props) —
    its docs page and agent-skill reference render from this.
-2. Styling: `theme/<name>.go` painter for a `gogpu/ui` core widget, or
+2. Styling: `<name>.go` painter at the module root for a `gogpu/ui` core widget, or
    `component/<name>.go` for a composition widget built on `primitives`.
 3. Constructor in `component/<name>.go` (returns `widget.Widget`).
 4. Demo card in `cmd/demo/main.go` so it is actually exercised.
@@ -84,8 +85,8 @@ CUE hex is `#RRGGBB` or `#RRGGBBAA`; a Go value built with
 
 ## Layout and code conventions
 
-- `theme/` is the directory, `tasteful` is the package:
-  `import "github.com/laetho/tasteful/theme"` and refer to it as `tasteful.X`.
+- The module root is package `tasteful`: `import "github.com/laetho/tasteful"`
+  and refer to it as `tasteful.X`.
 - Painters: `type XPainter struct{ Theme *Theme }`, a `resolveColors()` that maps
   `Theme.Colors` onto the core widget's colour struct with a package-level
   default fallback, and nil-theme safety.
@@ -114,9 +115,9 @@ CUE hex is `#RRGGBB` or `#RRGGBBAA`; a Go value built with
 - Keep `renderApp` wrapping the UI in `pinned`: the offscreen renderer supplies
   loose constraints and `pinned` restores the tight canvas ones, which is what
   gives the sidebar its full height.
-- Run the demo with `go run ./cmd/demo`, or `go build -o /dev/null ./cmd/demo`
-  to type-check it; either keeps the output binary away from the `demo/`
-  directory.
+- Run the demo with `go run ./cmd/demo`. `go build ./cmd/demo` writes a `demo`
+  binary at the module root, which `.gitignore` covers; `go build -o /dev/null
+  ./cmd/demo` type-checks without leaving the binary behind.
 
 ## Icons
 

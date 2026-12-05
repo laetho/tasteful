@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/menu"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // MenuBar creates a menu bar styled with the Tasteful design language.

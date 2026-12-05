@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/listview"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // ListView creates a list view styled with the Tasteful design language.

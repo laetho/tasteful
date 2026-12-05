@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/titlebar"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // TitleBar creates a title bar styled with the Tasteful design language.

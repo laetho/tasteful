@@ -7,8 +7,8 @@ import (
 	"github.com/gogpu/ui/icon"
 	"github.com/gogpu/ui/widget"
 
+	"github.com/laetho/tasteful"
 	"github.com/laetho/tasteful/component"
-	"github.com/laetho/tasteful/theme"
 )
 
 // fakeSet is a minimal NamedIconSet used to test merging.

@@ -3,7 +3,7 @@ package component
 import (
 	"github.com/gogpu/ui/core/progressbar"
 
-	"github.com/laetho/tasteful/theme"
+	"github.com/laetho/tasteful"
 )
 
 // ProgressBar creates a linear progress bar styled with the Tasteful design

@@ -8,7 +8,7 @@
 
 package component
 
-import "github.com/laetho/tasteful/theme"
+import "github.com/laetho/tasteful"
 
 // colorsOf returns the theme's color scheme, falling back to the light
 // palette when theme is nil (matching the painter constructors).

@@ -10,7 +10,7 @@
 //
 // Create a theme and pass it to the app:
 //
-//	import "github.com/laetho/tasteful/theme"
+//	import "github.com/laetho/tasteful"
 //
 //	uiApp := app.New(app.WithTheme(tasteful.New().AsTheme()))
 //
