@@ -15,8 +15,38 @@ agent skill. The runtime deliverable is Go painters and styled widget constructo
 | `tasteful` | The module root: a `ColorScheme` (light + dark), a `Theme` with `AsTheme() *theme.Theme`, and per-component painters (`ButtonPainter`, `CheckboxPainter`, `BadgePainter`, `ProgressPainter`). |
 | `component` | Tasteful-styled convenience constructors that wire the matching painter by default. |
 | `cmd/gendocs` | Generates `docs/` and `agent-skills/go-tasteful/` from the CUE metadata in `cues/`. |
-| `cmd/demo` | Interactive showcase of every component (windowed app with a colour-set switcher in the sidebar: light, dark, and the desktop palette when one is available) plus `-images` PNG rendering into `cmd/demo/out/`. |
+| `cmd/demo` | Interactive showcase of every component (windowed app with a colour-set switcher in the sidebar: light, dark, and the desktop palette when one is available) plus `-images` PNG rendering into `cmd/demo/out/`. It also builds for WebAssembly; see [Browser demo](#browser-demo). |
+| `cmd/wasmserve` | Serves `cmd/demo/web/` over HTTP with the MIME type the WebAssembly loader needs. |
 | `cues/` | CUE source of truth: design tokens, component registry, and docs. |
+
+## Browser demo
+
+The showcase compiles to WebAssembly and renders through WebGPU:
+
+```sh
+task demo:wasm        # build, serve, and open http://127.0.0.1:9999
+```
+
+The task opens the address in Chromium with the flags that switch WebGPU on
+there (`--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan`).
+Name another command with `task demo:wasm DEMO_BROWSER="google-chrome-stable"`,
+or forward `-browser` after `--`; a machine without Chromium falls back to the
+default handler. Pass `-open=false` to keep the server windowless.
+
+Use a WebGPU-capable browser (Chrome or Edge 113+ with hardware acceleration).
+When the browser reports no GPU adapter the page says so above the canvas
+rather than leaving an empty rectangle, and a frame that never reaches the
+canvas is reported after ten seconds.
+
+`task demo:wasm:build` writes `cmd/demo/web/demo.wasm`, and
+`task demo:wasm:clean` removes it again; both artefacts are gitignored, so
+`index.html` stays the only file to maintain.
+
+The browser build rasterises on the CPU: the `gg` accelerator has no WebAssembly
+build, so the GPU presents a texture the CPU already painted. A full repaint of
+the showcase costs tens of milliseconds there, against well under one on the
+desktop. That improves when the accelerator gains a browser backend; the host
+is already shaped to use it.
 
 ## Getting started
 
@@ -141,6 +171,8 @@ omarchy/              reads the desktop palette (Omarchy colors.toml)
 component/            Tasteful-styled widget constructors
 icons/phosphor/       the Phosphor regular icon set, 1512 icons + vendored SVGs
 cmd/demo/out/         rendered showcase PNGs
+cmd/demo/web/         browser shell, plus the built wasm and wasm_exec.js
+cmd/wasmserve/        static server for the browser demo
 docs/                 generated markdown documentation
 agent-skills/go-tasteful/  generated agent skill
 ```

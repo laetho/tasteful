@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasteful — WebAssembly showcase</title>
+<style>
+  :root {
+    --bg: #17171c;
+    --panel: #1f1f28;
+    --text: #e6e6ea;
+    --muted: #9a9aa8;
+    --accent: #a8a5ff;
+    --danger: #ff8a8a;
+  }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    box-sizing: border-box;
+    background: radial-gradient(circle at 30% 0%, #24243a 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .frame {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    border-radius: 14px;
+    background: var(--panel);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 6%);
+    overflow: hidden;
+  }
+
+  /* gogpu pins the canvas inline style to the configured window size, so the
+     page layout wins only with !important. The framebuffer attributes follow
+     the CSS size through the platform's resize handling. */
+  canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    background: var(--panel);
+    touch-action: none;
+  }
+
+  .hint {
+    margin: 0;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .hint strong {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Overlaid on the canvas so an error never changes the render size. */
+  #status {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    padding: 12px 14px;
+    border: 1px solid rgb(255 138 138 / 35%);
+    border-radius: 10px;
+    background: rgb(20 18 24 / 92%);
+    font: 13px/1.6 ui-monospace, "SF Mono", "Cascadia Code", monospace;
+    color: var(--danger);
+    white-space: pre-wrap;
+  }
+
+  #status:empty {
+    display: none;
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="frame">
+    <canvas width="900" height="600"></canvas>
+    <p id="status"></p>
+  </div>
+  <p class="hint">
+    Compiled from <strong>cmd/demo</strong> with <code>GOOS=js GOARCH=wasm</code>.
+    Needs a WebGPU-capable browser; Chrome and Edge 113+ work out of the box.
+  </p>
+</main>
+
+<script src="wasm_exec.js"></script>
+<script>
+  const status = document.getElementById("status");
+
+  // The wasm host calls this once a frame reaches the canvas.
+  let painted = false;
+  window.__tastefulPainted = () => {
+    painted = true;
+  };
+
+  function fail(title, detail) {
+    status.textContent = detail ? `${title}\n\n${detail}` : title;
+    console.error(title, detail || "");
+  }
+
+  // Ask for an adapter before fetching 16 MB of wasm: a browser that exposes
+  // navigator.gpu without a usable adapter would otherwise load, run, fail to
+  // create a surface, and leave an empty canvas behind.
+  async function start() {
+    if (!navigator.gpu) {
+      fail(
+        "This browser has no WebGPU.",
+        "Use Chrome or Edge 113+. On Linux, Chromium keeps WebGPU behind\n" +
+          "chrome://flags/#enable-unsafe-webgpu."
+      );
+      return;
+    }
+
+    let adapter;
+    try {
+      adapter = await navigator.gpu.requestAdapter();
+    } catch (err) {
+      fail("WebGPU could not return an adapter.", err.message);
+      return;
+    }
+    if (!adapter) {
+      fail(
+        "WebGPU is present but reports no usable GPU adapter, so the showcase\n" +
+          "cannot be drawn.",
+        [
+          "Turn on hardware acceleration in the browser settings.",
+          "On Linux Chromium, enable chrome://flags/#enable-unsafe-webgpu, or launch it with",
+          "  --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan",
+          "chrome://gpu names the reason the adapter is blocked.",
+        ].join("\n")
+      );
+      return;
+    }
+
+    const go = new Go();
+    const source = "demo.wasm";
+
+    // instantiateStreaming keeps the download streaming, but needs the server to
+    // send application/wasm. Fall back to a plain buffer so a wrong MIME type
+    // still runs.
+    const loaded = fetch(source).then((response) => {
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} for ${source}`);
+      }
+      const type = response.headers.get("content-type") || "";
+      if (type.includes("application/wasm")) {
+        return WebAssembly.instantiateStreaming(response, go.importObject);
+      }
+      return response.arrayBuffer().then((buf) => WebAssembly.instantiate(buf, go.importObject));
+    });
+
+    const result = await loaded;
+
+    // An adapter and a running program still leave an empty canvas if the
+    // present path fails, which is silent from the page's point of view.
+    setTimeout(() => {
+      if (!painted) {
+        fail(
+          "The demo started but never painted a frame.",
+          [
+            "The console above this canvas has the reason from the Go side.",
+            "Reload with Ctrl+Shift+R to rule out a stale canvas.",
+          ].join("\n")
+        );
+      }
+    }, 10000);
+
+    const exitCode = await go.run(result.instance);
+    fail(
+      `The demo exited with code ${exitCode}.`,
+      "The messages above this canvas carry the reason."
+    );
+  }
+
+  start().catch((err) => fail("Could not start the demo.", String(err)));
+</script>
+</body>
+</html>

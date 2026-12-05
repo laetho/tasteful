@@ -75,6 +75,26 @@ tasks:
     cmds:
       - find cmd/demo/out -type f -delete
 
+  demo:wasm:
+    desc: Build the showcase to WebAssembly, serve it, and open http://127.0.0.1:9999.
+    deps: [demo:wasm:build]
+    # Chromium exposes WebGPU on Linux only with these flags. Set DEMO_BROWSER
+    # to name another command; flags after `--` reach wasmserve, where a later
+    # -browser wins.
+    cmds:
+      - go run ./cmd/wasmserve -browser '{{.DEMO_BROWSER | default "chromium --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan"}}' {{.CLI_ARGS}}
+
+  demo:wasm:build:
+    desc: Compile the showcase to cmd/demo/web/demo.wasm with the Go wasm runtime.
+    cmds:
+      - GOOS=js GOARCH=wasm go build -o cmd/demo/web/demo.wasm ./cmd/demo
+      - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" cmd/demo/web/wasm_exec.js
+
+  demo:wasm:clean:
+    desc: Remove the built WebAssembly artefacts.
+    cmds:
+      - find cmd/demo/web -maxdepth 1 -type f \( -name demo.wasm -o -name wasm_exec.js \) -delete
+
   verify:generated:
     desc: Regenerate docs and fail if the output is not up to date.
     cmds:

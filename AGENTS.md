@@ -50,6 +50,9 @@ Edit the source, run the generator, and commit the regenerated output with it.
 | `task pipeline` | generate + vet + test |
 | `task demo` | run the windowed showcase |
 | `task demo:images` | render `cmd/demo/out/{light,dark}.png` |
+| `task demo:wasm` | build the showcase to WebAssembly, serve it on `127.0.0.1:9999`, and open it in Chromium with the flags that enable WebGPU (`DEMO_BROWSER` overrides the command) |
+| `task demo:wasm:build` | compile `cmd/demo/web/demo.wasm` and copy `wasm_exec.js` |
+| `task demo:wasm:clean` | remove the built WebAssembly artefacts |
 | `task generate:icons` | rebuild `icons/phosphor/icons_gen.go` from the vendored SVGs |
 | `task check:icons` | fail if the icon table is stale |
 | `task sync:icons` | vendor a newer `@phosphor-icons/core` release, then regenerate |
@@ -118,6 +121,23 @@ CUE hex is `#RRGGBB` or `#RRGGBBAA`; a Go value built with
 - Run the demo with `go run ./cmd/demo`. `go build ./cmd/demo` writes a `demo`
   binary at the module root, which `.gitignore` covers; `go build -o /dev/null
   ./cmd/demo` type-checks without leaving the binary behind.
+- The browser build uses its own host: `host_wasm.go` renders the tree into a
+  single `ggcanvas` and presents it, because `ui/desktop` draws each repaint
+  boundary through the `gg/gpu` accelerator and that package has no wasm
+  build. Keep `host_native.go` on `desktop.Run`, and keep the `gg/gpu`
+  import in `images_native.go` so the accelerator stays out of the wasm
+  binary. `-images` needs the offscreen renderer, so it reports that it is
+  unavailable in the browser.
+- The browser host rasterises on the CPU: `gg/gpu` has no wasm build, so a full
+  repaint of the showcase costs 60-100 ms at 1368x695 and only the texture
+  upload reaches the GPU. Expect that until the accelerator gains a browser
+  backend; the host is shaped to take it when it lands.
+- A canvas size change calls `canvas.Resize` and `win.HandleResize` together:
+  the window keeps cached boundary scenes recorded against the old pixmap, so
+  without the full repaint HandleResize requests, a resized canvas paints only
+  the changed corners and shows black elsewhere. Keep the `!important` on the
+  canvas width/height in `index.html` too; the platform writes inline styles
+  from the configured 900x600 size.
 
 ## Icons
 
