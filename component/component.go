@@ -15,6 +15,8 @@ import (
 	"github.com/gogpu/ui/core/button"
 	"github.com/gogpu/ui/core/checkbox"
 	"github.com/gogpu/ui/core/progress"
+	"github.com/gogpu/ui/icon"
+	"github.com/gogpu/ui/widget"
 
 	"github.com/laetho/tasteful"
 )
@@ -26,6 +28,28 @@ import (
 // opts overrides it.
 func Button(theme *tasteful.Theme, opts ...button.Option) *button.Widget {
 	painter := tasteful.ButtonPainter{Theme: theme}
+	opts = append([]button.Option{button.PainterOpt(painter)}, opts...)
+	return button.New(opts...)
+}
+
+// ButtonIcon creates a button with a leading vector icon and a left-aligned
+// label. It is the building block for selectable rows (nav/list items) that
+// read icon-then-label left-aligned, as in Open WebUI-style UIs.
+//
+// iconData is copied into the button's painter; a zero value draws no glyph.
+// size sets the icon's edge length (0 uses the default 16px icon box). A
+// PainterOpt in opts overrides the installed painter.
+func ButtonIcon(theme *tasteful.Theme, iconData icon.IconData, size float32, opts ...button.Option) *button.Widget {
+	painter := tasteful.ButtonPainter{Theme: theme}.WithLeadingIcon(iconData, size)
+	opts = append([]button.Option{button.PainterOpt(painter)}, opts...)
+	return button.New(opts...)
+}
+
+// ButtonAligned creates a button whose label is drawn with an explicit
+// alignment within its bounds (no leading icon). It is useful for rows that
+// need left-aligned (or right-aligned) labels without an icon.
+func ButtonAligned(theme *tasteful.Theme, align widget.TextAlign, opts ...button.Option) *button.Widget {
+	painter := tasteful.ButtonPainter{Theme: theme}.WithContentAlign(align)
 	opts = append([]button.Option{button.PainterOpt(painter)}, opts...)
 	return button.New(opts...)
 }

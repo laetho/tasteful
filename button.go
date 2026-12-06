@@ -3,8 +3,16 @@ package tasteful
 import (
 	"github.com/gogpu/ui/core/button"
 	"github.com/gogpu/ui/geometry"
+	"github.com/gogpu/ui/icon"
 	"github.com/gogpu/ui/widget"
 )
+
+// defaultLeadingIconSize is the edge length, in logical pixels, drawn when a
+// leading icon is present but the caller did not request a specific size.
+const defaultLeadingIconSize float32 = 16
+
+// leadingIconGap is the gap between a leading icon and the label.
+const leadingIconGap float32 = 8
 
 // ButtonPainter renders buttons using the Tasteful design tokens.
 //
@@ -13,9 +21,44 @@ import (
 // Buttons use the accent violet for filled/primary, a subtle selected tint
 // for tonal, and a 6px radius to keep the compact desktop-app look.
 //
+// A [LeadingIcon] draws a vector glyph in the button's leading gutter and
+// shifts the label to be left-aligned after it, which is how selectable rows
+// (nav/list items) read in Open WebUI-style UIs. [AlignSet]/[Align] override
+// the label alignment (default: centered).
+//
 // If Theme is nil, ButtonPainter falls back to the default Tasteful palette.
 type ButtonPainter struct {
 	Theme *Theme // nil uses the default Tasteful fallback
+
+	// LeadingIcon, when non-nil, is drawn at the left of the button before the
+	// label; the label becomes left-aligned. IconSize sets its edge length
+	// (0 means defaultLeadingIconSize).
+	LeadingIcon *icon.IconData
+	IconSize    float32
+
+	// Content layout: when AlignSet is true the label is drawn with Align;
+	// otherwise it stays centered (the historical default).
+	AlignSet bool
+	Align    widget.TextAlign
+}
+
+// WithLeadingIcon returns a copy of the painter with a leading icon. Setting an
+// icon also left-aligns the label (a leading glyph implies a row layout), so
+// callers building selectable rows do not need to set the alignment separately.
+func (p ButtonPainter) WithLeadingIcon(data icon.IconData, size float32) ButtonPainter {
+	p.LeadingIcon = &data
+	p.IconSize = size
+	p.AlignSet = true
+	p.Align = widget.TextAlignLeft
+	return p
+}
+
+// WithContentAlign returns a copy of the painter with an explicit label
+// alignment. It is ignored when a leading icon is present unless it is left.
+func (p ButtonPainter) WithContentAlign(align widget.TextAlign) ButtonPainter {
+	p.AlignSet = true
+	p.Align = align
+	return p
 }
 
 // resolveColors returns the ButtonColorScheme derived from the painter's Theme.
@@ -74,10 +117,32 @@ func (p ButtonPainter) PaintButton(canvas widget.Canvas, state button.PaintState
 		}
 	}
 
-	// Draw text centered in bounds.
+	// Compute the label bounds and alignment. A leading icon occupies the
+	// leading gutter and left-aligns the label; otherwise the label spans the
+	// full bounds (centered unless an explicit content alignment is set).
 	fontSize := fontSize(state.Size)
 	bold := state.Variant == button.Filled
-	canvas.DrawText(state.Text, state.Bounds, fontSize, fg, bold, textAlignCenter)
+	labelBounds := state.Bounds
+	align := widget.TextAlignCenter
+	if p.AlignSet {
+		align = p.Align
+	}
+	if p.LeadingIcon != nil {
+		size := p.IconSize
+		if size <= 0 {
+			size = defaultLeadingIconSize
+		}
+		padX, _ := p.ButtonPadding(state.Size)
+		iconX := state.Bounds.Min.X + padX
+		iconY := state.Bounds.Min.Y + (state.Bounds.Height()-size)/2
+		icon.Draw(canvas, *p.LeadingIcon, geometry.NewRect(iconX, iconY, size, size), fg)
+		remaining := state.Bounds.Width() - padX*2 - size - leadingIconGap
+		if remaining < 0 {
+			remaining = 0
+		}
+		labelBounds = geometry.NewRect(iconX+size+leadingIconGap, state.Bounds.Min.Y, remaining, state.Bounds.Height())
+	}
+	canvas.DrawText(state.Text, labelBounds, fontSize, fg, bold, align)
 
 	// Draw focus ring when focused.
 	if state.Focused && !disabled {
@@ -194,7 +259,6 @@ const (
 	outlineStrokeWidth   float32 = 1.5
 	focusRingOffset      float32 = 2
 	focusRingStrokeWidth float32 = 2
-	textAlignCenter              = widget.TextAlignCenter
 	hoverLightenFactor   float32 = 0.1
 	pressedDarkenFactor  float32 = 0.15
 )

@@ -110,6 +110,17 @@ Components: {
 				optional:    true
 				description: "Disables interaction and dims the button."
 			}
+			leadingIcon: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Optional vector icon drawn in the button's leading gutter before the label (left-aligns the label)."
+			}
+			contentAlign: #Prop & {
+				type:        "enum"
+				optional:    true
+				values:      ["left", "center", "right"]
+				description: "Label alignment within the button. Default center; left when a leading icon is set."
+			}
 		}
 	}
 	card: #Component & {
