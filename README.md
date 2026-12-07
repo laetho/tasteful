@@ -80,6 +80,10 @@ The full token set (light + dark) lives in `cues/tokens.cue` and is documented i
 
 ## Components
 
+Tasteful ships **44 components**. The table below lists the ones with a distinct
+implementation; every other `gogpu/ui` core widget is ported as
+`component.X(theme, opts...)` with a matching `tasteful.XPainter`.
+
 | Component | Constructor | Implementation |
 | --- | --- | --- |
 | Button | `component.Button(theme, opts...)` | `tasteful.ButtonPainter` |

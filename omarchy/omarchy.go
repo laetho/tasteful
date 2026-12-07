@@ -385,6 +385,13 @@ func (p *Palette) color(keys ...string) (widget.Color, bool) {
 	return widget.Color{}, false
 }
 
+// hasRaw reports whether the theme file declared key explicitly, as opposed to
+// the key being synthesized by resolveAliases.
+func (p *Palette) hasRaw(key string) bool {
+	_, ok := p.Raw[key]
+	return ok
+}
+
 func (p *Palette) foreground() widget.Color {
 	if c, ok := p.color("foreground", "bright_foreground"); ok {
 		return c
@@ -454,9 +461,22 @@ func (p *Palette) Scheme() tasteful.ColorScheme {
 		muted = fg.WithAlpha(0.55)
 	}
 
+	// Pick the card/surface color. An explicitly declared semantic "surface"
+	// always wins. "lighter_background" is accepted only when it is a subtle
+	// step from the background: many themes alias it to color8 (the ANSI
+	// "bright black" used for comments), which is far too light to be a
+	// surface and would make cards and tab strips glare against the chrome.
 	surface := mix(bg, fg, 0.10)
-	if c, ok := p.color("lighter_background", "surface"); ok {
-		surface = c
+	switch {
+	case p.hasRaw("surface"):
+		if c, ok := p.Colors["surface"]; ok {
+			surface = c
+		}
+	case p.hasRaw("lighter_background"):
+		if c, ok := p.Colors["lighter_background"]; ok &&
+			abs32(luminance(c)-luminance(bg)) <= maxSurfaceStep {
+			surface = c
+		}
 	}
 
 	chrome := bg
@@ -535,6 +555,18 @@ func mix(a, b widget.Color, t float32) widget.Color {
 		a.B+(b.B-a.B)*t,
 		a.A+(b.A-a.A)*t,
 	)
+}
+
+// maxSurfaceStep bounds how far (in relative luminance) an explicit
+// lighter_background may sit from the background and still be treated as a
+// surface. Anything further away is an ANSI highlight color, not a surface.
+const maxSurfaceStep = 0.10
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 // contrastText returns black or white, whichever reads better on bg.

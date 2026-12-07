@@ -86,10 +86,10 @@ func (s *spinnerWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 }
 
 func (s *spinnerWidget) schedule(ctx widget.Context) {
-	if sched, ok := ctx.(widget.AnimationScheduler); ok {
-		sched.ScheduleAnimationFrame()
-		return
-	}
+	// InvalidateRect marks the window dirty so the render loop re-renders this
+	// frame. ScheduleAnimationFrame only keeps a pumper alive; in the current
+	// gogpu render loop it does not re-dirty the boundary, so the spinner's
+	// cached texture would be reused and it would appear static.
 	ctx.InvalidateRect(s.Bounds())
 }
 

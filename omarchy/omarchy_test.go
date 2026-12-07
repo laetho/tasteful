@@ -104,6 +104,62 @@ color8 = "#2a3136"
 	}
 }
 
+func TestSurfacePrefersExplicitKey(t *testing.T) {
+	root := t.TempDir()
+	dir := writeTheme(t, root, "surface", `
+background = "#080b0d"
+foreground = "#f4fee8"
+surface = "#20262a"
+color8 = "#6e808c"
+`)
+
+	p, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Scheme().Surface; got != widget.Hex(0x20262A) {
+		t.Errorf("Surface = %v, want the explicit surface key", got)
+	}
+}
+
+func TestSurfaceIgnoresBrightAnsiAlias(t *testing.T) {
+	root := t.TempDir()
+	dir := writeTheme(t, root, "ansi", `
+color0 = "#080b0d"
+color7 = "#f4fee8"
+color8 = "#6e808c"
+`)
+
+	p, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := p.Scheme()
+	if cs.Surface == widget.Hex(0x6E808C) {
+		t.Fatal("Surface should not take the bright color8 alias of lighter_background")
+	}
+	if step := luminance(cs.Surface) - luminance(cs.Background); step < 0 || step > maxSurfaceStep {
+		t.Errorf("Surface luminance step = %v, want a subtle step in (0, %v]", step, maxSurfaceStep)
+	}
+}
+
+func TestSurfaceAcceptsSubtleLighterBackground(t *testing.T) {
+	root := t.TempDir()
+	dir := writeTheme(t, root, "subtle", `
+background = "#080b0d"
+foreground = "#f4fee8"
+lighter_background = "#20262a"
+`)
+
+	p, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Scheme().Surface; got != widget.Hex(0x20262A) {
+		t.Errorf("Surface = %v, want the subtle lighter_background", got)
+	}
+}
+
 func TestParseLenient(t *testing.T) {
 	root := t.TempDir()
 	dir := writeTheme(t, root, "lenient", `
