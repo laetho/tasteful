@@ -52,7 +52,14 @@ func Spinner(theme *tasteful.Theme, opts ...SpinnerOption) widget.Widget {
 	if cfg.size <= 0 {
 		cfg.size = spinnerDefaultSize
 	}
-	return &spinnerWidget{cfg: cfg}
+	s := &spinnerWidget{cfg: cfg}
+	// The spinner is a RepaintBoundary so its per-frame dirty state stays local
+	// (Flutter markNeedsPaint): re-rendering the spinner never repaints the
+	// whole parent tree. TickAnimation re-dirties it each frame.
+	s.SetRepaintBoundary(true)
+	s.SetVisible(true)
+	s.SetEnabled(true)
+	return s
 }
 
 type spinnerWidget struct {
@@ -82,15 +89,28 @@ func (s *spinnerWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 			dot/2,
 		)
 	}
+}
+
+// TickAnimation is called by the framework every frame BEFORE layout. It
+// re-dirties the spinner's RepaintBoundary and requests the next animation
+// frame, so the dots rotate continuously. This is the gogpu pattern for
+// continuous animation (see core/collapsible); scheduling from Draw via
+// InvalidateRect does not work because the dirty collector reuses the
+// boundary's cached scene unless the boundary is explicitly invalidated.
+func (s *spinnerWidget) TickAnimation(ctx widget.Context) {
+	s.SetNeedsRedraw(true)
+	s.InvalidateScene()
 	s.schedule(ctx)
 }
 
 func (s *spinnerWidget) schedule(ctx widget.Context) {
-	// InvalidateRect marks the window dirty so the render loop re-renders this
-	// frame. ScheduleAnimationFrame only keeps a pumper alive; in the current
-	// gogpu render loop it does not re-dirty the boundary, so the spinner's
-	// cached texture would be reused and it would appear static.
-	ctx.InvalidateRect(s.Bounds())
+	if sched, ok := ctx.(widget.AnimationScheduler); ok {
+		sched.ScheduleAnimationFrame()
+	} else {
+		// Fallback: no animation scheduler wired (headless tests) — request an
+		// immediate redraw of the spinner's region.
+		ctx.InvalidateRect(s.Bounds())
+	}
 }
 
 func (s *spinnerWidget) Event(widget.Context, event.Event) bool { return false }
