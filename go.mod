@@ -3,6 +3,7 @@ module github.com/laetho/tasteful
 go 1.25.0
 
 require (
+	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/gogpu/gg v0.52.6
 	github.com/gogpu/gogpu v0.54.1
 	github.com/gogpu/ui v0.1.55
@@ -10,6 +11,7 @@ require (
 
 require (
 	github.com/coregx/signals v0.1.1 // indirect
+	github.com/dlclark/regexp2/v2 v2.2.1 // indirect
 	github.com/go-webgpu/goffi v0.6.8 // indirect
 	github.com/go-webgpu/webgpu v0.5.5 // indirect
 	github.com/gogpu/gpucontext v0.31.3 // indirect
