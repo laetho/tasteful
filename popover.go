@@ -27,12 +27,12 @@ func (p PopoverPainter) PaintPopover(canvas widget.Canvas, st *popover.PopoverPa
 	}
 
 	shadowBounds := geometry.Rect{
-		Min: geometry.Pt(st.Bounds.Min.X+popoverShadowOffX, st.Bounds.Min.Y+popoverShadowOffY),
-		Max: geometry.Pt(st.Bounds.Max.X+popoverShadowOffX, st.Bounds.Max.Y+popoverShadowOffY),
+		Min: geometry.Pt(st.Bounds.Min.X+ElevationOverlay.OffsetX, st.Bounds.Min.Y+ElevationOverlay.OffsetY),
+		Max: geometry.Pt(st.Bounds.Max.X+ElevationOverlay.OffsetX, st.Bounds.Max.Y+ElevationOverlay.OffsetY),
 	}
-	canvas.DrawRoundRect(shadowBounds, colors.Shadow, popoverRadius)
-	canvas.DrawRoundRect(st.Bounds, colors.Background, popoverRadius)
-	canvas.StrokeRoundRect(st.Bounds, colors.Border, popoverRadius, popoverBorderWidth)
+	canvas.DrawRoundRect(shadowBounds, colors.Shadow, radiiOf(p.Theme).M)
+	canvas.DrawRoundRect(st.Bounds, colors.Background, radiiOf(p.Theme).M)
+	canvas.StrokeRoundRect(st.Bounds, colors.Border, radiiOf(p.Theme).M, popoverBorderWidth)
 }
 
 // PaintTooltip renders the tooltip background and text.
@@ -45,13 +45,13 @@ func (p PopoverPainter) PaintTooltip(canvas widget.Canvas, st *popover.TooltipPa
 		colors = p.tooltipColors()
 	}
 
-	canvas.DrawRoundRect(st.Bounds, colors.Background, tooltipRadius)
+	canvas.DrawRoundRect(st.Bounds, colors.Background, radiiOf(p.Theme).XS)
 
 	textBounds := geometry.Rect{
 		Min: geometry.Pt(st.Bounds.Min.X+tooltipPadH, st.Bounds.Min.Y),
 		Max: geometry.Pt(st.Bounds.Max.X-tooltipPadH, st.Bounds.Max.Y),
 	}
-	canvas.DrawText(st.Text, textBounds, tooltipFontSize, colors.TextColor, false, widget.TextAlignLeft)
+	canvas.DrawText(st.Text, textBounds, p.Theme.FontSize(tooltipFontSize), colors.TextColor, false, widget.TextAlignLeft)
 }
 
 func (p PopoverPainter) popoverColors() popover.PopoverColorScheme {
@@ -63,7 +63,7 @@ func (p PopoverPainter) popoverColors() popover.PopoverColorScheme {
 		Background: c.Surface,
 		Border:     c.Divider,
 		Shadow:     c.Backdrop,
-		ShadowBlur: 4,
+		ShadowBlur: ElevationOverlay.Blur,
 	}
 }
 
@@ -81,14 +81,10 @@ func (p PopoverPainter) tooltipColors() popover.TooltipColorScheme {
 
 // Tasteful popover constants.
 const (
-	popoverRadius      float32 = 8
 	popoverBorderWidth float32 = 1
-	popoverShadowOffX  float32 = 1
-	popoverShadowOffY  float32 = 2
-	tooltipRadius      float32 = 4
-	tooltipPadH        float32 = 8
-	tooltipPadV        float32 = 6
-	tooltipFontSize    float32 = 12
+	tooltipPadH        float32 = SpaceS
+	tooltipPadV        float32 = SpaceXSM
+	tooltipFontSize    float32 = SizeSecondary
 )
 
 // defaultPopover colors (fallback when Theme is nil).
@@ -97,7 +93,7 @@ var (
 		Background: widget.Hex(0xFFFFFF),
 		Border:     widget.RGBA(0, 0, 0, 0.12),
 		Shadow:     widget.RGBA(0, 0, 0, 0.15),
-		ShadowBlur: 4,
+		ShadowBlur: ElevationOverlay.Blur,
 	}
 	defaultTooltipColors = popover.TooltipColorScheme{
 		Background: widget.Hex(0x1B1B1F),

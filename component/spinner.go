@@ -2,7 +2,6 @@ package component
 
 import (
 	"math"
-	"time"
 
 	"github.com/gogpu/ui/a11y"
 	"github.com/gogpu/ui/event"
@@ -15,7 +14,6 @@ import (
 const (
 	spinnerDefaultSize float32 = 20
 	spinnerDots                = 8
-	spinnerPeriod              = 900 * time.Millisecond
 )
 
 // SpinnerOption configures a [Spinner].
@@ -52,7 +50,7 @@ func Spinner(theme *tasteful.Theme, opts ...SpinnerOption) widget.Widget {
 	if cfg.size <= 0 {
 		cfg.size = spinnerDefaultSize
 	}
-	s := &spinnerWidget{cfg: cfg}
+	s := &spinnerWidget{cfg: cfg, theme: theme}
 	// The spinner is a RepaintBoundary so its per-frame dirty state stays local
 	// (Flutter markNeedsPaint): re-rendering the spinner never repaints the
 	// whole parent tree. TickAnimation re-dirties it each frame.
@@ -64,7 +62,8 @@ func Spinner(theme *tasteful.Theme, opts ...SpinnerOption) widget.Widget {
 
 type spinnerWidget struct {
 	widget.WidgetBase
-	cfg spinnerConfig
+	cfg   spinnerConfig
+	theme *tasteful.Theme
 }
 
 func (s *spinnerWidget) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
@@ -77,12 +76,23 @@ func (s *spinnerWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	ring := b.Width()/2 - dot/2
 	center := geometry.Pt(b.Min.X+b.Width()/2, b.Min.Y+b.Height()/2)
 
-	phase := float64(ctx.Now().UnixNano()%int64(spinnerPeriod)) / float64(spinnerPeriod)
+	// With reduced motion the spinner renders a single, static snapshot of
+	// the dot cycle (phase 0) instead of rotating.
+	phase := float64(0)
+	if !reducedMotion(s.theme) {
+		loop := motionOf(s.theme).Loop
+		phase = float64(ctx.Now().UnixNano()%int64(loop)) / float64(loop)
+	}
 	for i := 0; i < spinnerDots; i++ {
 		angle := phase*2*math.Pi + float64(i)*2*math.Pi/spinnerDots
 		x := center.X + float32(math.Cos(angle))*ring
 		y := center.Y + float32(math.Sin(angle))*ring
 		alpha := 0.15 + 0.85*float64(i)/float64(spinnerDots-1)
+		if reducedMotion(s.theme) {
+			// A paused snapshot still shows the trailing fade, so it reads as
+			// an indeterminate progress marker rather than a static ring.
+			alpha = 0.35 + 0.65*(1-float64(i)/float64(spinnerDots-1))
+		}
 		canvas.DrawRoundRect(
 			geometry.NewRect(x-dot/2, y-dot/2, dot, dot),
 			s.cfg.color.WithAlpha(float32(alpha)),
@@ -98,6 +108,11 @@ func (s *spinnerWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 // InvalidateRect does not work because the dirty collector reuses the
 // boundary's cached scene unless the boundary is explicitly invalidated.
 func (s *spinnerWidget) TickAnimation(ctx widget.Context) {
+	// With reduced motion the spinner renders a single static frame; do not
+	// keep the animation pumper alive or re-dirty the boundary.
+	if reducedMotion(s.theme) {
+		return
+	}
 	s.SetNeedsRedraw(true)
 	s.InvalidateScene()
 	s.schedule(ctx)

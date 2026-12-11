@@ -18,20 +18,27 @@ import (
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/offscreen"
+	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
 
 	"github.com/laetho/tasteful"
 )
 
-// renderImages renders the showcase to cmd/demo/out/{light,dark}.png.
-func renderImages() {
+// renderImages renders the showcase to cmd/demo/out/. Four files per theme:
+// the windowed first viewport ({light,dark}.png), the full scrolling grid at
+// its natural height ({light,dark}-full.png), and the full grid at a narrow
+// 420px content width ({light,dark}-narrow.png).
+func renderImages(opts renderOptions) {
 	// The gg/gpu import registers a global GPU accelerator whose presence makes
 	// the offscreen rasterizer produce an empty (transparent) image. Shut it
 	// down so the PNG path falls back to CPU rendering. The windowed app never
 	// calls this function, so its GPU acceleration is unaffected.
 	gg.CloseAccelerator()
 
-	outDir := "cmd/demo/out"
+	outDir := opts.outDir
+	if outDir == "" {
+		outDir = "cmd/demo/out"
+	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		log.Fatal(err)
 	}
@@ -45,19 +52,74 @@ func renderImages() {
 	}
 
 	for _, t := range themes {
-		img := renderApp(t.theme)
-		path := filepath.Join(outDir, t.name+".png")
-		f, err := os.Create(path)
-		if err != nil {
-			log.Fatal(err)
+		theme := t.theme
+		// Apply an explicit type scale and/or rounding override (the Omarchy
+		// integration check) without mutating the shared default theme.
+		if opts.textScale != 0 {
+			cp := *theme
+			cp.TextScale = float32(opts.textScale)
+			theme = &cp
 		}
-		if err := png.Encode(f, img); err != nil {
-			f.Close()
-			log.Fatal(err)
+		if opts.rounding >= 0 {
+			theme = theme.WithRadii(tasteful.RadiiFromRounding(float32(opts.rounding)))
 		}
-		f.Close()
-		log.Printf("wrote %s", path)
+
+		renders := []struct {
+			suffix string
+			img    *image.RGBA
+		}{
+			{"", renderApp(theme)},
+			{"-full", renderContent(theme, fullContentWidth)},
+			{"-narrow", renderContent(theme, narrowContentWidth)},
+		}
+		for _, r := range renders {
+			path := filepath.Join(outDir, t.name+r.suffix+".png")
+			if err := writePNG(path, r.img); err != nil {
+				log.Fatal(err)
+			}
+			log.Printf("wrote %s", path)
+		}
 	}
+}
+
+// contentWidths for the full-grid renders.
+const (
+	fullContentWidth   float32 = 660 // the content column width in the window
+	narrowContentWidth float32 = 420
+)
+
+// writePNG encodes a rendered image to path.
+func writePNG(path string, img *image.RGBA) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if err := png.Encode(f, img); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// renderContent renders the scrollable content column at a fixed width and its
+// natural height. The renderer measures the column first (WithFitSize) so the
+// whole grid, not just the first viewport, is captured.
+func renderContent(theme *tasteful.Theme, width float32) *image.RGBA {
+	c := theme.Colors
+	// The grid is taller than the renderer's default measure cap (4096px), so
+	// raise the fit-to-content ceiling: the whole scrolling grid must be
+	// captured, not just the first viewport.
+	r := offscreen.NewRenderer(0, 0,
+		offscreen.WithFitSize(),
+		offscreen.WithMaxSize(0, 20000),
+		offscreen.WithBackground(c.Background),
+		offscreen.WithTheme(theme.AsTheme()),
+	)
+	col := primitives.Box(content(theme)).
+		Width(width).
+		Background(c.Background)
+	r.Render(col)
+	return r.Image()
 }
 
 // renderApp builds the app layout for the given theme and renders it.

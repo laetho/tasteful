@@ -45,22 +45,22 @@ func (p DialogPainter) PaintDialog(canvas widget.Canvas, ps dialog.PaintState) {
 		colors = p.resolveColors()
 	}
 
-	canvas.DrawRoundRect(ps.Bounds, colors.Surface, dialogRadius)
-	canvas.StrokeRoundRect(ps.Bounds, colors.Border, dialogRadius, dialogBorderWidth)
+	canvas.DrawRoundRect(ps.Bounds, colors.Surface, radiiOf(p.Theme).L)
+	canvas.StrokeRoundRect(ps.Bounds, colors.Border, radiiOf(p.Theme).L, dialogBorderWidth)
 
 	if ps.Title != "" {
 		titleBounds := geometry.Rect{
 			Min: geometry.Pt(ps.Bounds.Min.X+dialogPadding, ps.Bounds.Min.Y+dialogPadding),
 			Max: geometry.Pt(ps.Bounds.Max.X-dialogPadding, ps.Bounds.Min.Y+dialogPadding+dialogTitleHeight),
 		}
-		canvas.DrawText(ps.Title, titleBounds, dialogTitleFontSize, colors.Title, true, widget.TextAlignLeft)
+		canvas.DrawText(ps.Title, titleBounds, p.Theme.FontSize(dialogTitleFontSize), colors.Title, true, widget.TextAlignLeft)
 	}
 
 	p.paintActions(canvas, ps, colors)
 
 	if ps.Focused {
-		ringBounds := ps.Bounds.Expand(dialogFocusRingOffset)
-		canvas.StrokeRoundRect(ringBounds, colors.ActionFg.WithAlpha(0.7), dialogRadius+dialogFocusRingOffset, dialogFocusRingStrokeWidth)
+		ringBounds := ps.Bounds.Expand(FocusRingOffset)
+		canvas.StrokeRoundRect(ringBounds, colors.ActionFg.WithAlpha(OpacityFocusRing), radiiOf(p.Theme).L+FocusRingOffset, FocusRingWidth)
 	}
 }
 
@@ -72,7 +72,7 @@ func (p DialogPainter) paintActions(canvas widget.Canvas, ps dialog.PaintState, 
 
 	if len(ps.ActionRects) == len(ps.Actions) {
 		for i, action := range ps.Actions {
-			canvas.DrawText(action.Label, ps.ActionRects[i], dialogActionFontSize, actionFg, false, widget.TextAlignCenter)
+			canvas.DrawText(action.Label, ps.ActionRects[i], p.Theme.FontSize(dialogActionFontSize), actionFg, false, widget.TextAlignCenter)
 		}
 		return
 	}
@@ -84,25 +84,22 @@ func (p DialogPainter) paintActions(canvas widget.Canvas, ps dialog.PaintState, 
 		btnWidth := float32(len(label))*dialogActionCharWidth + dialogActionPaddingX*2
 		x -= btnWidth
 		btnBounds := geometry.NewRect(x, y, btnWidth, dialogActionHeight)
-		canvas.DrawText(label, btnBounds, dialogActionFontSize, actionFg, false, widget.TextAlignCenter)
+		canvas.DrawText(label, btnBounds, p.Theme.FontSize(dialogActionFontSize), actionFg, false, widget.TextAlignCenter)
 		x -= dialogActionSpacing
 	}
 }
 
 // Tasteful dialog constants.
 const (
-	dialogRadius               float32 = 12
-	dialogBorderWidth          float32 = 1
-	dialogPadding              float32 = 24
-	dialogTitleHeight          float32 = 28
-	dialogTitleFontSize        float32 = 18
-	dialogActionHeight         float32 = 36
-	dialogActionFontSize       float32 = 14
-	dialogActionCharWidth      float32 = 8
-	dialogActionPaddingX       float32 = 12
-	dialogActionSpacing        float32 = 8
-	dialogFocusRingOffset      float32 = 2
-	dialogFocusRingStrokeWidth float32 = 2
+	dialogBorderWidth     float32 = 1
+	dialogPadding         float32 = SpaceL
+	dialogTitleHeight     float32 = 28
+	dialogTitleFontSize   float32 = SizeDialogTitle
+	dialogActionHeight    float32 = 36
+	dialogActionFontSize  float32 = SizeTitle
+	dialogActionCharWidth float32 = 8
+	dialogActionPaddingX  float32 = SpaceSM
+	dialogActionSpacing   float32 = SpaceS
 )
 
 // defaultDialogColors holds the default Tasteful color scheme for dialogs.

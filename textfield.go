@@ -29,9 +29,9 @@ func (p TextFieldPainter) resolveColors() textfield.TextFieldColorScheme {
 		TextColor:   c.Text,
 		Placeholder: c.TextSecondary,
 		CursorColor: c.Accent,
-		DisabledBg:  c.Text.WithAlpha(0.06),
-		DisabledFg:  c.Text.WithAlpha(0.38),
-		SelectionBg: c.Accent.WithAlpha(0.2),
+		DisabledBg:  c.Text.WithAlpha(OpacitySubtle),
+		DisabledFg:  c.Text.WithAlpha(OpacityDisabledFg),
+		SelectionBg: c.Accent.WithAlpha(textFieldSelectionAlpha),
 		ErrorText:   c.Danger,
 	}
 }
@@ -48,30 +48,34 @@ func (p TextFieldPainter) PaintTextField(canvas widget.Canvas, st *textfield.Pai
 	}
 	fontSize := st.FontSize
 	if fontSize <= 0 {
-		fontSize = textFieldFontSize
+		fontSize = p.Theme.FontSize(textFieldFontSize)
 	}
+	radius := radiiOf(p.Theme).M
 
-	paintTextFieldBackground(canvas, st, colors)
-	paintTextFieldBorder(canvas, st, colors)
+	paintTextFieldBackground(canvas, st, colors, radius)
+	paintTextFieldBorder(canvas, st, colors, radius)
 	paintTextFieldContent(canvas, st, colors, fontSize)
 	paintTextFieldCursor(canvas, st, colors)
 }
 
-func paintTextFieldBackground(canvas widget.Canvas, st *textfield.PaintState, colors textfield.TextFieldColorScheme) {
+func paintTextFieldBackground(canvas widget.Canvas, st *textfield.PaintState, colors textfield.TextFieldColorScheme, radius float32) {
 	bg := colors.Background
 	if st.Disabled {
 		bg = colors.DisabledBg
 	}
-	canvas.DrawRoundRect(st.Bounds, bg, textFieldCornerRadius)
+	canvas.DrawRoundRect(st.Bounds, bg, radius)
 }
 
-func paintTextFieldBorder(canvas widget.Canvas, st *textfield.PaintState, colors textfield.TextFieldColorScheme) {
+func paintTextFieldBorder(canvas widget.Canvas, st *textfield.PaintState, colors textfield.TextFieldColorScheme, radius float32) {
 	borderColor := colors.Border
 	strokeWidth := textFieldBorderWidth
 
 	switch {
 	case st.Disabled:
-		borderColor = colors.DisabledFg
+		// Keep the field's outline legible in the disabled state (the default
+		// DisabledFg is near-invisible on dark surfaces): use the normal input
+		// border, still ~50% alpha, instead of the faded foreground.
+		borderColor = colors.Border
 	case st.HasError:
 		borderColor = colors.ErrorBorder
 	case st.Focused:
@@ -80,7 +84,7 @@ func paintTextFieldBorder(canvas widget.Canvas, st *textfield.PaintState, colors
 		borderColor = colors.TextColor
 	}
 
-	canvas.StrokeRoundRect(st.Bounds, borderColor, textFieldCornerRadius, strokeWidth)
+	canvas.StrokeRoundRect(st.Bounds, borderColor, radius, strokeWidth)
 
 	// Focus is shown as a soft halo around the field rather than a thicker
 	// border, matching a :focus-within focus treatment
@@ -89,7 +93,7 @@ func paintTextFieldBorder(canvas widget.Canvas, st *textfield.PaintState, colors
 		canvas.StrokeRoundRect(
 			st.Bounds.Expand(textFieldFocusHaloOffset),
 			colors.FocusBorder.WithAlpha(textFieldFocusHaloAlpha),
-			textFieldCornerRadius+textFieldFocusHaloOffset,
+			radius+textFieldFocusHaloOffset,
 			textFieldFocusHaloWidth,
 		)
 	}
@@ -131,8 +135,7 @@ func paintTextFieldCursor(canvas widget.Canvas, st *textfield.PaintState, colors
 
 // Tasteful textfield constants.
 const (
-	textFieldFontSize         float32 = 14
-	textFieldCornerRadius     float32 = 8
+	textFieldFontSize         float32 = SizeTitle
 	textFieldBorderWidth      float32 = 1
 	textFieldFocusBorderWidth float32 = 2
 
@@ -140,8 +143,9 @@ const (
 	textFieldFocusHaloOffset float32 = 1.5
 	textFieldFocusHaloWidth  float32 = 3
 	textFieldFocusHaloAlpha  float32 = 0.18
-	textFieldPaddingH        float32 = 12
-	textFieldPaddingV        float32 = 8
+	textFieldSelectionAlpha  float32 = 0.20 // text selection highlight
+	textFieldPaddingH        float32 = SpaceSM
+	textFieldPaddingV        float32 = SpaceS
 	textFieldCursorWidth     float32 = 1.5
 )
 
@@ -156,7 +160,7 @@ var defaultTextFieldColors = textfield.TextFieldColorScheme{
 	CursorColor: widget.Hex(0x6965DB),
 	DisabledBg:  widget.RGBA(0.106, 0.106, 0.122, 0.06),
 	DisabledFg:  widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	SelectionBg: widget.Hex(0x6965DB).WithAlpha(0.2),
+	SelectionBg: widget.Hex(0x6965DB).WithAlpha(textFieldSelectionAlpha),
 	ErrorText:   widget.Hex(0xE5484D),
 }
 
@@ -166,13 +170,13 @@ func (TextFieldPainter) ContentPadding() (float32, float32) {
 }
 
 // TextFieldFontSize returns the font size for the text content.
-func (TextFieldPainter) TextFieldFontSize() float32 { return textFieldFontSize }
+func (p TextFieldPainter) TextFieldFontSize() float32 { return p.Theme.FontSize(textFieldFontSize) }
 
 // TextFieldCursorWidth returns the cursor line width.
 func (TextFieldPainter) TextFieldCursorWidth() float32 { return textFieldCursorWidth }
 
-// TextFieldCornerRadius returns the corner radius for the text field border.
-func (TextFieldPainter) TextFieldCornerRadius() float32 { return textFieldCornerRadius }
+// TextFieldCornerRadius returns the corner radius for the text field border (M).
+func (p TextFieldPainter) TextFieldCornerRadius() float32 { return radiiOf(p.Theme).M }
 
 // Compile-time checks.
 var (

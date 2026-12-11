@@ -29,9 +29,9 @@ func (p CheckboxPainter) resolveColors() checkbox.CheckboxColorScheme {
 		CheckedFg:       c.AccentText,
 		UncheckedBorder: c.InputBorder,
 		LabelColor:      c.Text,
-		DisabledBg:      c.Text.WithAlpha(0.12),
-		DisabledFg:      c.Text.WithAlpha(0.38),
-		FocusRing:       c.Accent.WithAlpha(0.7),
+		DisabledBg:      c.Text.WithAlpha(OpacityDisabledBg),
+		DisabledFg:      c.Text.WithAlpha(OpacityDisabledFg),
+		FocusRing:       c.Accent.WithAlpha(OpacityFocusRing),
 	}
 }
 
@@ -48,28 +48,29 @@ func (p CheckboxPainter) PaintCheckbox(canvas widget.Canvas, state checkbox.Pain
 	}
 
 	boxRect := checkboxBoxRect(state.Bounds)
+	xsRadius := radiiOf(p.Theme).XS
 
 	if state.Checked || state.Indeterminate {
-		paintCheckedBox(canvas, boxRect, state, colors)
+		paintCheckedBox(canvas, boxRect, state, colors, xsRadius)
 	} else {
-		paintUncheckedBox(canvas, boxRect, state, colors)
+		paintUncheckedBox(canvas, boxRect, state, colors, xsRadius)
 	}
 
 	// Draw label if present.
 	if state.Label != "" {
 		labelColor := labelColor(state, colors)
 		labelBounds := checkboxLabelBounds(state.Bounds)
-		canvas.DrawText(state.Label, labelBounds, checkboxFontSize, labelColor, false, widget.TextAlignLeft)
+		canvas.DrawText(state.Label, labelBounds, p.Theme.FontSize(checkboxFontSize), labelColor, false, widget.TextAlignLeft)
 	}
 
 	// Focus ring.
 	if state.Focused && !state.Disabled {
-		drawCheckboxFocus(canvas, boxRect, colors.FocusRing)
+		drawCheckboxFocus(canvas, boxRect, colors.FocusRing, xsRadius)
 	}
 }
 
 // paintCheckedBox draws the checkbox in checked or indeterminate state.
-func paintCheckedBox(canvas widget.Canvas, boxRect geometry.Rect, state checkbox.PaintState, colors checkbox.CheckboxColorScheme) {
+func paintCheckedBox(canvas widget.Canvas, boxRect geometry.Rect, state checkbox.PaintState, colors checkbox.CheckboxColorScheme, xsRadius float32) {
 	bg := colors.CheckedBg
 	if state.Background != nil {
 		bg = *state.Background
@@ -79,7 +80,7 @@ func paintCheckedBox(canvas widget.Canvas, boxRect geometry.Rect, state checkbox
 	} else {
 		bg = applyState(bg, state.Hovered, state.Pressed)
 	}
-	canvas.DrawRoundRect(boxRect, bg, checkboxCornerRadius)
+	canvas.DrawRoundRect(boxRect, bg, xsRadius)
 
 	fg := colors.CheckedFg
 	if state.Disabled {
@@ -93,14 +94,14 @@ func paintCheckedBox(canvas widget.Canvas, boxRect geometry.Rect, state checkbox
 }
 
 // paintUncheckedBox draws the checkbox in unchecked state.
-func paintUncheckedBox(canvas widget.Canvas, boxRect geometry.Rect, state checkbox.PaintState, colors checkbox.CheckboxColorScheme) {
+func paintUncheckedBox(canvas widget.Canvas, boxRect geometry.Rect, state checkbox.PaintState, colors checkbox.CheckboxColorScheme, xsRadius float32) {
 	borderColor := colors.UncheckedBorder
 	if state.Disabled {
 		borderColor = colors.DisabledFg
 	} else {
 		borderColor = applyState(borderColor, state.Hovered, state.Pressed)
 	}
-	canvas.StrokeRoundRect(boxRect, borderColor, checkboxCornerRadius, checkboxBorderStrokeWidth)
+	canvas.StrokeRoundRect(boxRect, borderColor, xsRadius, checkboxBorderStrokeWidth)
 }
 
 // labelColor returns the checkbox label text color.
@@ -112,10 +113,10 @@ func labelColor(state checkbox.PaintState, colors checkbox.CheckboxColorScheme) 
 }
 
 // drawCheckboxFocus draws a focus ring around the checkbox box.
-func drawCheckboxFocus(canvas widget.Canvas, boxRect geometry.Rect, ring widget.Color) {
-	ringBounds := boxRect.Expand(checkboxFocusRingOffset)
-	ringRadius := checkboxCornerRadius + checkboxFocusRingOffset
-	canvas.StrokeRoundRect(ringBounds, ring, ringRadius, checkboxFocusRingStrokeWidth)
+func drawCheckboxFocus(canvas widget.Canvas, boxRect geometry.Rect, ring widget.Color, xsRadius float32) {
+	ringBounds := boxRect.Expand(FocusRingOffset)
+	ringRadius := xsRadius + FocusRingOffset
+	canvas.StrokeRoundRect(ringBounds, ring, ringRadius, FocusRingWidth)
 }
 
 // checkboxBoxRect returns the square box area on the left side of the bounds.
@@ -166,13 +167,9 @@ func drawCheckboxDash(canvas widget.Canvas, box geometry.Rect, color widget.Colo
 // Tasteful checkbox constants.
 const (
 	checkboxBoxSize           float32 = 18
-	checkboxCornerRadius      float32 = 4
-	checkboxLabelGap          float32 = 8
+	checkboxLabelGap          float32 = SpaceS
 	checkboxBorderStrokeWidth float32 = 2
-	checkboxFontSize          float32 = 14
-
-	checkboxFocusRingOffset      float32 = 2
-	checkboxFocusRingStrokeWidth float32 = 2
+	checkboxFontSize          float32 = SizeTitle
 
 	// Checkmark geometry (relative to box size 0..1).
 	checkboxCheckP1X         float32 = 0.2
@@ -198,7 +195,7 @@ var defaultCheckboxColors = checkbox.CheckboxColorScheme{
 	LabelColor:      widget.Hex(0x1B1B1F),       // text
 	DisabledBg:      widget.RGBA(0.106, 0.106, 0.122, 0.12),
 	DisabledFg:      widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	FocusRing:       widget.Hex(0x6965DB).WithAlpha(0.7),
+	FocusRing:       widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 }
 
 // CheckboxBoxSize returns the Tasteful checkbox square size.
@@ -208,7 +205,7 @@ func (CheckboxPainter) CheckboxBoxSize() float32 { return checkboxBoxSize }
 func (CheckboxPainter) CheckboxLabelGap() float32 { return checkboxLabelGap }
 
 // CheckboxFontSize returns the font size for the label text.
-func (CheckboxPainter) CheckboxFontSize() float32 { return checkboxFontSize }
+func (p CheckboxPainter) CheckboxFontSize() float32 { return p.Theme.FontSize(checkboxFontSize) }
 
 // Compile-time checks.
 var (

@@ -87,10 +87,10 @@ func Alert(theme *tasteful.Theme, opts ...AlertOption) *primitives.BoxWidget {
 
 	body := make([]widget.Widget, 0, 3)
 	if cfg.title != "" {
-		body = append(body, primitives.Text(cfg.title).FontSize(13).Bold().Color(fg))
+		body = append(body, primitives.Text(cfg.title).FontSize(theme.FontSize(tasteful.SizeBody)).Bold().Color(fg))
 	}
 	if cfg.text != "" {
-		body = append(body, primitives.Text(cfg.text).FontSize(12).Color(cs.TextSecondary))
+		body = append(body, Paragraph(theme, cfg.text, ParagraphSize(tasteful.SizeSecondary), ParagraphSecondary()))
 	}
 	if cfg.action != nil {
 		body = append(body, cfg.action)
@@ -112,7 +112,7 @@ func Alert(theme *tasteful.Theme, opts ...AlertOption) *primitives.BoxWidget {
 
 	return primitives.Box(primitives.HBox(row...).Gap(10)).
 		Padding(12).
-		Rounded(cardRadius()).
+		Rounded(cardRadius(theme)).
 		Background(bg).
 		BorderStyle(1, border)
 }

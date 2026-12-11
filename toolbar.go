@@ -33,18 +33,18 @@ func (p ToolbarPainter) PaintButtonItem(canvas widget.Canvas, state toolbar.Pain
 	if !state.Disabled {
 		bg := widget.ColorTransparent
 		if state.Pressed {
-			bg = p.iconColor().WithAlpha(0.16)
+			bg = p.iconColor().WithAlpha(OpacityPressed)
 		} else if state.Hovered {
-			bg = p.iconColor().WithAlpha(0.08)
+			bg = p.iconColor().WithAlpha(OpacityHover)
 		}
 		if !bg.IsTransparent() {
-			canvas.DrawRoundRect(state.Bounds, bg, toolbarItemRadius)
+			canvas.DrawRoundRect(state.Bounds, bg, radiiOf(p.Theme).S)
 		}
 	}
 
 	fg := p.iconColor()
 	if state.Disabled {
-		fg = p.iconColor().WithAlpha(0.38)
+		fg = p.iconColor().WithAlpha(OpacityDisabledFg)
 	}
 
 	iBounds := state.IconBounds
@@ -58,12 +58,12 @@ func (p ToolbarPainter) PaintButtonItem(canvas widget.Canvas, state toolbar.Pain
 		if tBounds.IsEmpty() {
 			tBounds = toolbarTextBoundsForItem(state.Bounds, iBounds)
 		}
-		canvas.DrawText(state.Label, tBounds, toolbarFontSize, fg, false, widget.TextAlignLeft)
+		canvas.DrawText(state.Label, tBounds, p.Theme.FontSize(toolbarFontSize), fg, false, widget.TextAlignLeft)
 	}
 
 	if state.Focused && !state.Disabled {
-		ringBounds := state.Bounds.Expand(toolbarFocusRingOffset)
-		canvas.StrokeRoundRect(ringBounds, fg.WithAlpha(0.7), toolbarItemRadius+toolbarFocusRingOffset, toolbarFocusRingStrokeWidth)
+		ringBounds := state.Bounds.Expand(FocusRingOffset)
+		canvas.StrokeRoundRect(ringBounds, fg.WithAlpha(OpacityFocusRing), radiiOf(p.Theme).S+FocusRingOffset, FocusRingWidth)
 	}
 }
 
@@ -76,7 +76,7 @@ func (p ToolbarPainter) PaintSeparator(canvas widget.Canvas, bounds geometry.Rec
 	canvas.DrawLine(
 		geometry.Pt(centerX, bounds.Min.Y+toolbarSeparatorInset),
 		geometry.Pt(centerX, bounds.Max.Y-toolbarSeparatorInset),
-		p.iconColor().WithAlpha(0.12), toolbarSeparatorStrokeWidth,
+		p.iconColor().WithAlpha(OpacityDivider), toolbarSeparatorStrokeWidth,
 	)
 }
 
@@ -120,15 +120,12 @@ func toolbarTextBoundsForItem(itemBounds geometry.Rect, iconRect geometry.Rect) 
 
 // Tasteful toolbar constants.
 const (
-	toolbarItemRadius           float32 = 6
-	toolbarIconPadding          float32 = 6
+	toolbarIconPadding          float32 = SpaceXSM
 	toolbarMaxIconSize          float32 = 16
-	toolbarTextIconGap          float32 = 4
-	toolbarFontSize             float32 = 12
-	toolbarSeparatorInset       float32 = 6
+	toolbarTextIconGap          float32 = SpaceXS
+	toolbarFontSize             float32 = SizeSecondary
+	toolbarSeparatorInset       float32 = SpaceXSM
 	toolbarSeparatorStrokeWidth float32 = 1
-	toolbarFocusRingOffset      float32 = 2
-	toolbarFocusRingStrokeWidth float32 = 2
 )
 
 // defaultToolbar colors (fallback when Theme is nil).

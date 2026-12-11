@@ -25,13 +25,13 @@ func (p MenuPainter) resolveColors() menu.MenuColorScheme {
 	return menu.MenuColorScheme{
 		BarBackground:    c.Surface,
 		BarText:          c.Text,
-		BarHover:         c.Text.WithAlpha(0.04),
+		BarHover:         c.Text.WithAlpha(OpacityRowHover),
 		BarActiveText:    c.Accent,
 		MenuBackground:   c.Surface,
 		MenuBorder:       c.Divider,
 		ItemText:         c.Text,
-		ItemHover:        c.Accent.WithAlpha(0.08),
-		ItemDisabledText: c.Text.WithAlpha(0.38),
+		ItemHover:        c.Accent.WithAlpha(OpacityHover),
+		ItemDisabledText: c.Text.WithAlpha(OpacityDisabledFg),
 		ShortcutText:     c.TextSecondary,
 		SeparatorColor:   c.Divider,
 		SubMenuArrow:     c.TextSecondary,
@@ -77,7 +77,7 @@ func (p MenuPainter) PaintMenuBar(canvas widget.Canvas, st *menu.MenuBarPaintSta
 			Min: geometry.Pt(r.Min.X+menuBarPaddingH, r.Min.Y),
 			Max: geometry.Pt(r.Max.X-menuBarPaddingH, r.Max.Y),
 		}
-		canvas.DrawText(m.Label, textBounds, menuFontSize, textColor, false, widget.TextAlignCenter)
+		canvas.DrawText(m.Label, textBounds, p.Theme.FontSize(menuFontSize), textColor, false, widget.TextAlignCenter)
 	}
 }
 
@@ -92,12 +92,12 @@ func (p MenuPainter) PaintMenu(canvas widget.Canvas, st *menu.MenuPaintState) {
 	}
 
 	shadowRect := geometry.Rect{
-		Min: geometry.Pt(st.Bounds.Min.X+menuShadowOffset, st.Bounds.Min.Y+menuShadowOffset),
-		Max: geometry.Pt(st.Bounds.Max.X+menuShadowOffset, st.Bounds.Max.Y+menuShadowOffset),
+		Min: geometry.Pt(st.Bounds.Min.X+ElevationOverlay.OffsetX, st.Bounds.Min.Y+ElevationOverlay.OffsetY),
+		Max: geometry.Pt(st.Bounds.Max.X+ElevationOverlay.OffsetX, st.Bounds.Max.Y+ElevationOverlay.OffsetY),
 	}
-	canvas.DrawRoundRect(shadowRect, colors.ItemDisabledText.WithAlpha(0.12), menuMenuRadius)
-	canvas.DrawRoundRect(st.Bounds, colors.MenuBackground, menuMenuRadius)
-	canvas.StrokeRoundRect(st.Bounds, colors.MenuBorder, menuMenuRadius, menuBorderWidth)
+	canvas.DrawRoundRect(shadowRect, colors.ItemDisabledText.WithAlpha(OpacityDivider), radiiOf(p.Theme).M)
+	canvas.DrawRoundRect(st.Bounds, colors.MenuBackground, radiiOf(p.Theme).M)
+	canvas.StrokeRoundRect(st.Bounds, colors.MenuBorder, radiiOf(p.Theme).M, menuBorderWidth)
 
 	canvas.PushClip(st.Bounds)
 	defer canvas.PopClip()
@@ -127,7 +127,7 @@ func (p MenuPainter) PaintMenu(canvas widget.Canvas, st *menu.MenuPaintState) {
 			Min: geometry.Pt(itemRect.Min.X+menuItemPaddingH, itemRect.Min.Y),
 			Max: geometry.Pt(itemRect.Max.X-menuShortcutAreaWidth-menuItemPaddingH, itemRect.Max.Y),
 		}
-		canvas.DrawText(item.Label, labelRect, menuFontSize, textColor, false, widget.TextAlignLeft)
+		canvas.DrawText(item.Label, labelRect, p.Theme.FontSize(menuFontSize), textColor, false, widget.TextAlignLeft)
 
 		rightRect := geometry.Rect{
 			Min: geometry.Pt(itemRect.Max.X-menuShortcutAreaWidth, itemRect.Min.Y),
@@ -138,7 +138,7 @@ func (p MenuPainter) PaintMenu(canvas widget.Canvas, st *menu.MenuPaintState) {
 			if item.Disabled {
 				arrowColor = colors.ItemDisabledText
 			}
-			canvas.DrawText(">", rightRect, menuFontSize, arrowColor, false, widget.TextAlignRight)
+			canvas.DrawText(">", rightRect, p.Theme.FontSize(menuFontSize), arrowColor, false, widget.TextAlignRight)
 		} else if item.Shortcut != "" {
 			shortcutColor := colors.ShortcutText
 			if item.Disabled {
@@ -159,17 +159,15 @@ func menuPaintSeparator(canvas widget.Canvas, x, y, width, height float32, color
 // Tasteful menu constants.
 const (
 	menuBarHeight         float32 = 32
-	menuBarPaddingH       float32 = 12
-	menuMenuRadius        float32 = 8
+	menuBarPaddingH       float32 = SpaceSM
 	menuBorderWidth       float32 = 1
-	menuFontSize          float32 = 14
-	menuShortcutFontSize  float32 = 12
-	menuItemPaddingH      float32 = 16
-	menuMenuPaddingV      float32 = 4
+	menuFontSize          float32 = SizeTitle
+	menuShortcutFontSize  float32 = SizeSecondary
+	menuItemPaddingH      float32 = SpaceM
+	menuMenuPaddingV      float32 = SpaceXS
 	menuShortcutAreaWidth float32 = 80
-	menuSepPaddingH       float32 = 12
+	menuSepPaddingH       float32 = SpaceSM
 	menuSepWidth          float32 = 1
-	menuShadowOffset      float32 = 2
 )
 
 // defaultMenuColors holds the default Tasteful color scheme for menus.
@@ -181,7 +179,7 @@ var defaultMenuColors = menu.MenuColorScheme{
 	MenuBackground:   widget.Hex(0xFFFFFF),
 	MenuBorder:       widget.RGBA(0, 0, 0, 0.12),
 	ItemText:         widget.Hex(0x1B1B1F),
-	ItemHover:        widget.Hex(0x6965DB).WithAlpha(0.08),
+	ItemHover:        widget.Hex(0x6965DB).WithAlpha(OpacityHover),
 	ItemDisabledText: widget.RGBA(0.106, 0.106, 0.122, 0.38),
 	ShortcutText:     widget.Hex(0x5C5C5C),
 	SeparatorColor:   widget.RGBA(0, 0, 0, 0.12),

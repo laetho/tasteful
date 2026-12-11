@@ -82,7 +82,7 @@ func LinkNoUnderline() LinkOption {
 //	component.Link(theme, "View deployment", func() { openDeployment() })
 func Link(theme *tasteful.Theme, label string, onClick func(), opts ...LinkOption) widget.Widget {
 	cs := colorsOf(theme)
-	cfg := linkConfig{fontSize: 13}
+	cfg := linkConfig{fontSize: tasteful.SizeBody}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -92,6 +92,7 @@ func Link(theme *tasteful.Theme, label string, onClick func(), opts ...LinkOptio
 	if !cfg.hasHover {
 		cfg.hoverColor = cs.AccentStrong
 	}
+	cfg.fontSize = theme.FontSize(cfg.fontSize)
 
 	text := primitives.Text(label).FontSize(cfg.fontSize).Color(cfg.color)
 	if cfg.bold {

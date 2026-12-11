@@ -50,14 +50,24 @@ func (r *richText) runColor(run Run) widget.Color {
 	if run.HasColor {
 		return run.Color
 	}
+	c := r.colors()
 	switch {
 	case run.Code, run.Link:
-		return r.theme.Colors.Accent
+		return c.Accent
 	case run.Italic:
-		return r.theme.Colors.TextSecondary
+		return c.TextSecondary
 	default:
-		return r.theme.Colors.Text
+		return c.Text
 	}
+}
+
+// colors returns the theme colours, falling back to the light palette when
+// the theme is nil.
+func (r *richText) colors() ColorScheme {
+	if r.theme == nil {
+		return Light()
+	}
+	return r.theme.Colors
 }
 
 func (r *richText) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
@@ -101,7 +111,7 @@ func (r *richText) Draw(_ widget.Context, canvas widget.Canvas) {
 		for _, run := range line {
 			w := measure(run.Text, r.runBold(run))
 			if run.Code {
-				canvas.DrawRect(geometry.NewRect(x, y, w, r.lineH), r.theme.Colors.SurfaceVariant)
+				canvas.DrawRect(geometry.NewRect(x, y, w, r.lineH), r.colors().SurfaceVariant)
 			}
 			canvas.DrawText(run.Text, geometry.NewRect(x, y, w, r.lineH), r.size, r.runColor(run), r.runBold(run), widget.TextAlignLeft)
 			x += w
@@ -114,28 +124,39 @@ func (r *richText) Event(ctx widget.Context, e event.Event) bool {
 }
 
 // tokenizeRuns splits each run into word and whitespace tokens, preserving the
-// run's style, so wrapping can break at word boundaries across runs.
+// run's style, so wrapping can break at word boundaries across runs. A newline
+// becomes its own token and forces a line break.
 func tokenizeRuns(runs []Run) []Run {
 	var tokens []Run
 	for _, r := range runs {
+		styled := func(text string) Run {
+			t := r
+			t.Text = text
+			return t
+		}
 		var word, space strings.Builder
 		flushWord := func() {
 			if word.Len() > 0 {
-				tokens = append(tokens, Run{Text: word.String(), Bold: r.Bold, Italic: r.Italic, Code: r.Code, Link: r.Link})
+				tokens = append(tokens, styled(word.String()))
 				word.Reset()
 			}
 		}
 		flushSpace := func() {
 			if space.Len() > 0 {
-				tokens = append(tokens, Run{Text: space.String(), Bold: r.Bold, Italic: r.Italic, Code: r.Code, Link: r.Link})
+				tokens = append(tokens, styled(space.String()))
 				space.Reset()
 			}
 		}
 		for _, ch := range r.Text {
-			if unicode.IsSpace(ch) {
+			switch {
+			case ch == '\n':
+				flushWord()
+				space.Reset() // trailing spaces before a break are dropped
+				tokens = append(tokens, styled("\n"))
+			case unicode.IsSpace(ch):
 				flushWord()
 				space.WriteRune(ch)
-			} else {
+			default:
 				flushSpace()
 				word.WriteRune(ch)
 			}
@@ -162,6 +183,13 @@ func (r *richText) wrapWords(tokens []Run, maxWidth float32, measure func(string
 	var cur []Run
 	var curW float32
 	for _, tok := range tokens {
+		if tok.Text == "\n" {
+			// Hard break: end the current line, keeping blank lines.
+			lines = append(lines, cur)
+			cur = nil
+			curW = 0
+			continue
+		}
 		if isSpacesRunText(tok.Text) {
 			// Trim leading spaces; drop a trailing space that would overflow.
 			if len(cur) == 0 {
@@ -211,7 +239,9 @@ func (r *richText) splitToken(tok Run, maxWidth float32, measure func(string, bo
 		if n <= 0 {
 			n = 1
 		}
-		pieces = append(pieces, Run{Text: string(runes[:n]), Bold: tok.Bold, Italic: tok.Italic, Code: tok.Code, Link: tok.Link})
+		piece := tok
+		piece.Text = string(runes[:n])
+		pieces = append(pieces, piece)
 		runes = runes[n:]
 	}
 	return pieces

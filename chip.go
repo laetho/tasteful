@@ -26,8 +26,8 @@ func (p ChipPainter) resolveColors() chip.ChipColorScheme {
 		Label:              c.Text,
 		SelectedBackground: c.Accent,
 		SelectedLabel:      c.AccentText,
-		DisabledBackground: c.Text.WithAlpha(0.12),
-		DisabledLabel:      c.Text.WithAlpha(0.38),
+		DisabledBackground: c.Text.WithAlpha(OpacityDisabledBg),
+		DisabledLabel:      c.Text.WithAlpha(OpacityDisabledFg),
 	}
 }
 
@@ -70,14 +70,14 @@ func (p ChipPainter) PaintChip(canvas widget.Canvas, ps chip.PaintState) {
 	if ps.Label != "" {
 		fontSize := ps.FontSize
 		if fontSize <= 0 {
-			fontSize = chipFontSize
+			fontSize = p.Theme.FontSize(chipFontSize)
 		}
 		canvas.DrawText(ps.Label, bounds, fontSize, labelColor, false, widget.TextAlignCenter)
 	}
 
 	if ps.Focused && !ps.Disabled {
-		ringBounds := bounds.Expand(chipFocusRingOffset)
-		canvas.StrokeRoundRect(ringBounds, colors.Label.WithAlpha(chipFocusRingAlpha), radius+chipFocusRingOffset, chipFocusRingStrokeWidth)
+		ringBounds := bounds.Expand(FocusRingOffset)
+		canvas.StrokeRoundRect(ringBounds, colors.Label.WithAlpha(OpacityFocusRing), radius+FocusRingOffset, FocusRingWidth)
 	}
 }
 
@@ -104,16 +104,12 @@ func chipStateLayerAlpha(ps chip.PaintState) float32 {
 
 // Tasteful chip constants.
 const (
-	chipBorderWidth          float32 = 1
-	chipFocusRingOffset      float32 = 2
-	chipFocusRingStrokeWidth float32 = 2
-	chipFocusRingAlpha       float32 = 0.7
-	chipHoverStateAlpha      float32 = 0.08
-	chipPressStateAlpha      float32 = 0.12
-	chipFontSize             float32 = 14
-	chipMinWidth             float32 = 48
-	chipPaddingX             float32 = 12
-	chipRadius               float32 = 16
+	chipBorderWidth     float32 = 1
+	chipHoverStateAlpha float32 = OpacityHover
+	chipPressStateAlpha float32 = OpacitySelected
+	chipFontSize        float32 = SizeTitle
+	chipMinWidth        float32 = 48
+	chipPaddingX        float32 = SpaceSM
 )
 
 // defaultChipColors holds the default Tasteful color scheme for chips.
@@ -128,7 +124,7 @@ var defaultChipColors = chip.ChipColorScheme{
 }
 
 // ChipFontSize returns the chip label font size.
-func (ChipPainter) ChipFontSize() float32 { return chipFontSize }
+func (p ChipPainter) ChipFontSize() float32 { return p.Theme.FontSize(chipFontSize) }
 
 // ChipMinWidth returns the minimum chip width.
 func (ChipPainter) ChipMinWidth() float32 { return chipMinWidth }
@@ -136,8 +132,9 @@ func (ChipPainter) ChipMinWidth() float32 { return chipMinWidth }
 // ChipPadding returns the horizontal padding inside the chip.
 func (ChipPainter) ChipPadding() float32 { return chipPaddingX }
 
-// ChipRadius returns the chip corner radius.
-func (ChipPainter) ChipRadius() float32 { return chipRadius }
+// ChipRadius returns the chip corner radius. Chips are pills, so the radius is
+// the full scale value; the renderer clamps it to the control's half-height.
+func (p ChipPainter) ChipRadius() float32 { return radiiOf(p.Theme).Full }
 
 // Compile-time checks.
 var (

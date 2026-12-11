@@ -12,7 +12,7 @@ import (
 const defaultLeadingIconSize float32 = 16
 
 // leadingIconGap is the gap between a leading icon and the label.
-const leadingIconGap float32 = 8
+const leadingIconGap float32 = SpaceS
 
 // ButtonPainter renders buttons using the Tasteful design tokens.
 //
@@ -72,13 +72,13 @@ func (p ButtonPainter) resolveColors() button.ButtonColorScheme {
 		FilledBg:       c.Accent,
 		FilledFg:       c.AccentText,
 		OutlinedBorder: c.InputBorder,
-		TextBgHover:    c.Accent.WithAlpha(0.08),
+		TextBgHover:    c.Accent.WithAlpha(OpacityHover),
 		TonalBg:        c.RowSelected,
 		TonalFg:        c.RowSelectedText,
 		Primary:        c.Accent,
-		DisabledBg:     c.Text.WithAlpha(0.12),
-		DisabledFg:     c.Text.WithAlpha(0.38),
-		FocusRing:      c.Accent.WithAlpha(0.7),
+		DisabledBg:     c.Text.WithAlpha(OpacityDisabledBg),
+		DisabledFg:     c.Text.WithAlpha(OpacityDisabledFg),
+		FocusRing:      c.Accent.WithAlpha(OpacityFocusRing),
 	}
 }
 
@@ -88,7 +88,7 @@ func (p ButtonPainter) PaintButton(canvas widget.Canvas, state button.PaintState
 		return
 	}
 
-	radius := defaultRadius
+	radius := radiiOf(p.Theme).S
 	if state.Radius != nil {
 		radius = *state.Radius
 	}
@@ -108,7 +108,7 @@ func (p ButtonPainter) PaintButton(canvas widget.Canvas, state button.PaintState
 		canvas.DrawRoundRect(state.Bounds, bg, radius)
 	case button.Outlined:
 		if state.Hovered || state.Pressed {
-			canvas.DrawRoundRect(state.Bounds, colors.Primary.WithAlpha(0.08), radius)
+			canvas.DrawRoundRect(state.Bounds, colors.Primary.WithAlpha(OpacityHover), radius)
 		}
 		canvas.StrokeRoundRect(state.Bounds, bg, radius, outlineStrokeWidth)
 	case button.TextOnly:
@@ -120,7 +120,7 @@ func (p ButtonPainter) PaintButton(canvas widget.Canvas, state button.PaintState
 	// Compute the label bounds and alignment. A leading icon occupies the
 	// leading gutter and left-aligns the label; otherwise the label spans the
 	// full bounds (centered unless an explicit content alignment is set).
-	fontSize := fontSize(state.Size)
+	fontSize := p.fontSize(state.Size)
 	bold := state.Variant == button.Filled
 	labelBounds := state.Bounds
 	align := widget.TextAlignCenter
@@ -221,21 +221,27 @@ func applyState(base widget.Color, hovered, pressed bool) widget.Color {
 
 // drawFocusIndicator draws a focus ring around the button bounds.
 func drawFocusIndicator(canvas widget.Canvas, bounds geometry.Rect, radius float32, colors button.ButtonColorScheme) {
-	ringBounds := bounds.Expand(focusRingOffset)
-	ringRadius := radius + focusRingOffset
-	canvas.StrokeRoundRect(ringBounds, colors.FocusRing, ringRadius, focusRingStrokeWidth)
+	ringBounds := bounds.Expand(FocusRingOffset)
+	ringRadius := radius + FocusRingOffset
+	canvas.StrokeRoundRect(ringBounds, colors.FocusRing, ringRadius, FocusRingWidth)
 }
 
-// fontSize returns the Tasteful font size for a button size.
-func fontSize(s button.Size) float32 {
+// fontSizeStep returns the Tasteful font-size token for a button size.
+func fontSizeStep(s button.Size) float32 {
 	switch s {
 	case button.Small:
-		return 12
+		return SizeSecondary
 	case button.Large:
-		return 16
+		return SizePanelTitle
 	default:
-		return 14
+		return SizeTitle
 	}
+}
+
+// fontSize returns the theme-scaled font size for a button size, so the label
+// follows the theme's [Theme.TextScale].
+func (p ButtonPainter) fontSize(s button.Size) float32 {
+	return p.Theme.FontSize(fontSizeStep(s))
 }
 
 // defaultColors holds the default Tasteful color scheme for buttons.
@@ -250,24 +256,26 @@ var defaultColors = button.ButtonColorScheme{
 	Primary:        widget.Hex(0x6965DB), // accent
 	DisabledBg:     widget.RGBA(0.106, 0.106, 0.122, 0.12),
 	DisabledFg:     widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	FocusRing:      widget.Hex(0x6965DB).WithAlpha(0.7),
+	FocusRing:      widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 }
 
 // Tasteful drawing constants.
 const (
-	defaultRadius        float32 = 6
-	outlineStrokeWidth   float32 = 1.5
-	focusRingOffset      float32 = 2
-	focusRingStrokeWidth float32 = 2
-	hoverLightenFactor   float32 = 0.1
-	pressedDarkenFactor  float32 = 0.15
+	outlineStrokeWidth  float32 = 1.5
+	hoverLightenFactor  float32 = 0.1
+	pressedDarkenFactor float32 = 0.15
 )
 
 // ButtonHeight returns the Tasteful height for the given button size.
+//
+// Small buttons use the standard [ControlHeight] (32). The medium default (40)
+// and large (48) steps are the button's own sizes; the core controls (text
+// field, dropdown) hold a fixed 48px height from the core widget, so changing
+// them here would make buttons jump relative to the surrounding control.
 func (ButtonPainter) ButtonHeight(size button.Size) float32 {
 	switch size {
 	case button.Small:
-		return 32
+		return ControlHeight
 	case button.Large:
 		return 48
 	default:
@@ -279,21 +287,21 @@ func (ButtonPainter) ButtonHeight(size button.Size) float32 {
 func (ButtonPainter) ButtonPadding(size button.Size) (float32, float32) {
 	switch size {
 	case button.Small:
-		return 12, 6
+		return SpaceSM, SpaceXSM
 	case button.Large:
-		return 24, 12
+		return SpaceL, SpaceSM
 	default:
-		return 16, 8
+		return SpaceM, SpaceS
 	}
 }
 
 // ButtonFontSize returns the Tasteful font size for the given button size.
-func (ButtonPainter) ButtonFontSize(size button.Size) float32 {
-	return fontSize(size)
+func (p ButtonPainter) ButtonFontSize(size button.Size) float32 {
+	return p.fontSize(size)
 }
 
-// ButtonRadius returns the Tasteful default corner radius.
-func (ButtonPainter) ButtonRadius() float32 { return defaultRadius }
+// ButtonRadius returns the Tasteful default corner radius (S).
+func (p ButtonPainter) ButtonRadius() float32 { return radiiOf(p.Theme).S }
 
 // Compile-time checks.
 var (

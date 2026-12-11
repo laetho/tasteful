@@ -21,9 +21,9 @@ func (p GridViewPainter) resolveColors() gridview.GridColorScheme {
 	}
 	c := p.Theme.Colors
 	return gridview.GridColorScheme{
-		SelectionColor: c.Accent.WithAlpha(0.12),
-		HoverColor:     c.Text.WithAlpha(0.04),
-		FocusColor:     c.Accent.WithAlpha(0.7),
+		SelectionColor: c.Accent.WithAlpha(OpacitySelected),
+		HoverColor:     c.Text.WithAlpha(OpacityRowHover),
+		FocusColor:     c.Accent.WithAlpha(OpacityFocusRing),
 		EmptyTextColor: c.TextSecondary,
 		CellBackground: c.Surface,
 	}
@@ -54,7 +54,7 @@ func (p GridViewPainter) PaintSelection(canvas widget.Canvas, cps gridview.CellP
 	}
 	canvas.DrawRect(cps.Bounds, colors.SelectionColor)
 	if cps.Focused && !cps.Disabled {
-		canvas.StrokeRect(cps.Bounds, colors.FocusColor, gridViewFocusBorderWidth)
+		canvas.StrokeRect(cps.Bounds, colors.FocusColor, FocusRingWidth)
 	}
 }
 
@@ -75,17 +75,16 @@ func (p GridViewPainter) emptyTextColor() widget.Color {
 
 // Tasteful gridview constants.
 const (
-	gridViewFocusBorderWidth   float32 = 2
-	gridViewEmptyStateFontSize float32 = 14
+	gridViewEmptyStateFontSize float32 = SizeTitle
 	gridViewEmptyStateText             = "No items"
 )
 
 // defaultGridView colors (fallback when Theme is nil).
 var (
 	defaultGridViewColors = gridview.GridColorScheme{
-		SelectionColor: widget.Hex(0x6965DB).WithAlpha(0.12),
+		SelectionColor: widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
 		HoverColor:     widget.RGBA(0, 0, 0, 0.04),
-		FocusColor:     widget.Hex(0x6965DB).WithAlpha(0.7),
+		FocusColor:     widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 		EmptyTextColor: widget.Hex(0x5C5C5C),
 		CellBackground: widget.Hex(0xFFFFFF),
 	}

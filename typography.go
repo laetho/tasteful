@@ -29,8 +29,14 @@ const (
 	SizeHint float32 = 11
 	// SizeSecondary is the secondary text size.
 	SizeSecondary float32 = 12
-	// SizePanelTitle is the title size of side panels and dialogs.
+	// SizeBody is the base body text size (the same as [BodySize]).
+	SizeBody float32 = BodySize
+	// SizeTitle is the size of card and section titles.
+	SizeTitle float32 = 14
+	// SizePanelTitle is the title size of side panels (buttons' large step).
 	SizePanelTitle float32 = 16
+	// SizeDialogTitle is the title size of modal dialogues.
+	SizeDialogTitle float32 = 18
 	// SizeHeading is the size of page-level headings.
 	SizeHeading float32 = 20
 )

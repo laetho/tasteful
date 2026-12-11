@@ -112,7 +112,7 @@ func Light() ColorScheme {
 		DangerBorder: widget.RGBA(0.851, 0.545, 0.518, 0.9),
 
 		InputBg:         widget.RGBA(0, 0, 0, 0.04),
-		InputBorder:     widget.RGBA(0, 0, 0, 0.18),
+		InputBorder:     widget.RGBA(0, 0, 0, 0.5),
 		ControlBg:       widget.Hex(0xF4F4F8),
 		ModalBg:         widget.Hex(0xFFFFFF),
 		Chrome:          widget.Hex(0xFFFFFF),
@@ -155,13 +155,13 @@ func Dark() ColorScheme {
 		DangerBorder: widget.RGBA(1.0, 0.659, 0.647, 0.4),
 
 		InputBg:         widget.Hex(0x1A1A1E), // hsl(240,8%,11%)
-		InputBorder:     widget.RGBA(1, 1, 1, 0.18),
+		InputBorder:     widget.RGBA(1, 1, 1, 0.5),
 		ControlBg:       widget.Hex(0x34333D), // hsl(245,9%,22%)
 		ModalBg:         widget.Hex(0x232329),
 		Chrome:          widget.Hex(0x232329),
 		Backdrop:        widget.RGBA(0, 0, 0, 0.5),
 		ThumbnailBorder: widget.RGBA(1, 1, 1, 0.2),
-		Divider:         widget.Hex(0x3D3C48), // hsl(245,9%,26%)
+		Divider:         widget.Hex(0x55545F), // tuned for ≥1.5:1 on Surface/Chrome
 		SwitchOff:       widget.Hex(0x131316), // hsl(240,7%,8%)
 		SwitchThumb:     widget.Hex(0xE3E3E8),
 		FramePurple:     widget.Hex(0x9775FA),

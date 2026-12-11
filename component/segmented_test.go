@@ -1,6 +1,7 @@
 package component
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gogpu/ui/a11y"
@@ -188,5 +189,95 @@ func TestSegmentedAnimationSettles(t *testing.T) {
 	}
 	if w.anim != 1 {
 		t.Errorf("anim = %v, want 1 after settling", w.anim)
+	}
+}
+
+// narrowSegmented lays out a control at the given width and returns it and
+// its size.
+func narrowSegmented(t *testing.T, width float32, opts ...SegmentedOption) (*segmentedWidget, geometry.Size) {
+	t.Helper()
+	w, ok := Segmented(tasteful.New(), opts...).(*segmentedWidget)
+	if !ok {
+		t.Fatalf("Segmented returned %T, want *segmentedWidget", w)
+	}
+	size := w.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(width, 60)))
+	w.SetBounds(geometry.NewRect(0, 0, size.Width, size.Height))
+	return w, size
+}
+
+func TestSegmentedTightensPaddingAtNarrowWidth(t *testing.T) {
+	w, size := narrowSegmented(t, 160, SegmentedItems("Day", "Week", "Month"))
+	if size.Width > 160 {
+		t.Fatalf("width = %v, want <= 160", size.Width)
+	}
+	if w.padX != tasteful.SpaceXS {
+		t.Errorf("padX = %v, want SpaceXS (%v)", w.padX, tasteful.SpaceXS)
+	}
+	for _, s := range w.labelTexts {
+		if strings.Contains(s, "…") {
+			t.Errorf("label %q unexpectedly truncated at this width", s)
+		}
+	}
+}
+
+func TestSegmentedTruncatesLabelsAtVeryNarrowWidth(t *testing.T) {
+	w, size := narrowSegmented(t, 120,
+		SegmentedItems("Connection", "Appearance", "Catalog", "Advanced"))
+	if size.Width > 120 {
+		t.Fatalf("width = %v, want <= 120", size.Width)
+	}
+
+	// The labels must be truncated with an ellipsis, and the drawn widths must
+	// be equal shares that fit the track.
+	truncated := false
+	for _, s := range w.labelTexts {
+		if s == "" {
+			t.Fatal("a label was truncated to empty")
+		}
+		if strings.Contains(s, "…") {
+			truncated = true
+		}
+	}
+	if !truncated {
+		t.Error("expected at least one truncated label at 120px")
+	}
+
+	var sum float32
+	for _, wd := range w.widths {
+		sum += wd
+	}
+	if sum+2*segmentedInset > 120.01 {
+		t.Errorf("drawn widths sum %v overflow the 120px track", sum)
+	}
+}
+
+func TestSegmentedTruncatedLabelsAlwaysIndicate(t *testing.T) {
+	// A truncated label must never render as a bare glyph prefix (the reported
+	// "Week" cut to "We" with no ellipsis): every shortened label ends in an
+	// ellipsis and is a prefix of the original text.
+	w, _ := narrowSegmented(t, 90, SegmentedItems("Day", "Week", "Month"))
+	orig := []string{"Day", "Week", "Month"}
+	for i, got := range w.labelTexts {
+		if got == orig[i] {
+			continue
+		}
+		if !strings.HasSuffix(got, "…") {
+			t.Errorf("label %d = %q: shortened without an ellipsis", i, got)
+		}
+		if r := []rune(got); r[len(r)-1] == '…' && !strings.HasPrefix(orig[i], strings.TrimSuffix(got, "…")) {
+			t.Errorf("label %d = %q is not a prefix of %q", i, got, orig[i])
+		}
+	}
+}
+
+func TestSegmentedIndexAtUsesDrawnWidths(t *testing.T) {
+	w, size := narrowSegmented(t, 80, SegmentedItems("A", "B", "C", "D"))
+	if size.Width > 80 {
+		t.Fatalf("width = %v, want <= 80", size.Width)
+	}
+	// A press at the right edge of the last drawn segment must hit the last item.
+	right := size.Width - segmentedInset - 2
+	if got := w.indexAt(right); got != len(w.cfg.items)-1 {
+		t.Fatalf("indexAt(%v) = %d, want %d (last segment)", right, got, len(w.cfg.items)-1)
 	}
 }

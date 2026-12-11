@@ -26,7 +26,6 @@ import (
 	"github.com/gogpu/ui/core/chip"
 	"github.com/gogpu/ui/core/collapsible"
 	"github.com/gogpu/ui/core/datatable"
-	"github.com/gogpu/ui/core/dialog"
 	"github.com/gogpu/ui/core/docking"
 	"github.com/gogpu/ui/core/dropdown"
 	"github.com/gogpu/ui/core/gridview"
@@ -42,10 +41,10 @@ import (
 	"github.com/gogpu/ui/core/tabview"
 	"github.com/gogpu/ui/core/textfield"
 	"github.com/gogpu/ui/core/titlebar"
-	"github.com/gogpu/ui/core/toolbar"
 	"github.com/gogpu/ui/core/treeview"
 	"github.com/gogpu/ui/icon"
 	"github.com/gogpu/ui/primitives"
+	"github.com/gogpu/ui/state"
 	"github.com/gogpu/ui/widget"
 
 	"github.com/laetho/tasteful"
@@ -59,16 +58,35 @@ const (
 	canvasH        = 600
 	sidebarWidth   = 240
 	contentPadding = 24
-	cardHeight     = 200
 )
+
+// renderOptions controls one -images render. It parallels the flags that
+// select a scaled/squared render for the Omarchy integration check, while
+// leaving the default pixel-identical output untouched.
+type renderOptions struct {
+	// textScale scales every font size (0 leaves the theme's scale).
+	textScale float64
+	// rounding overrides the corner rounding via [tasteful.RadiiFromRounding]
+	// (-1 leaves the theme's scale).
+	rounding float64
+	// outDir overrides the output directory (empty = cmd/demo/out).
+	outDir string
+}
 
 func main() {
 	images := flag.Bool("images", false, "render the showcase to PNGs instead of launching the windowed app")
 	themeName := flag.String("theme", "dark", "initial colour set: light, dark or omarchy")
+	textScale := flag.Float64("textscale", 0, "scale every font size by this factor for the -images render (0 = unchanged)")
+	rounding := flag.Float64("rounding", -1, "override the corner rounding for the -images render (-1 = the theme's scale)")
+	outDir := flag.String("out", "", "write -images output to this directory (default cmd/demo/out)")
 	flag.Parse()
 
 	if *images {
-		renderImages()
+		renderImages(renderOptions{
+			textScale: *textScale,
+			rounding:  *rounding,
+			outDir:    *outDir,
+		})
 		return
 	}
 
@@ -277,41 +295,49 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			)).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(
-			card(theme, "Stripe", component.Stripe(theme,
+			card(theme, "Stripe", primitives.Box(component.Stripe(theme,
 				stripe.TopItems(
 					stripe.Button{ID: "a", Label: "A"},
 					stripe.Button{ID: "b", Label: "B"},
 				),
 				stripe.ShowLabels(true),
-			)),
+			)).Height(90).CrossAlign(primitives.CrossAxisStart)),
 			card(theme, "TextField", component.TextField(theme,
 				textfield.Placeholder("Type here..."),
 			)),
 		),
 		row(
-			card(theme, "Dropdown", component.Dropdown(theme,
-				dropdown.Items("One", "Two", "Three"),
-				dropdown.Selected(0),
-			)),
-			card(theme, "Dialog", component.Dialog(theme,
-				dialog.Title("Confirm"),
-				dialog.Content(primitives.Text("Are you sure?").Color(c.TextSecondary)),
-				dialog.Actions(
-					dialog.Action{Label: "Cancel"},
-					dialog.Action{Label: "OK"},
-				),
-			)),
+			card(theme, "Dropdown", primitives.Box(
+				primitives.Box(component.Dropdown(theme,
+					dropdown.Items("One", "Two", "Three"),
+					dropdown.Selected(1),
+				)).CrossAlign(primitives.CrossAxisStart),
+				primitives.Box(component.Dropdown(theme,
+					dropdown.Items("One", "Two", "Three"),
+					dropdown.Selected(0),
+					dropdown.Disabled(true),
+				)).CrossAlign(primitives.CrossAxisStart),
+			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "Dialog", staticDialog(theme)),
 		),
 		row(
 			card(theme, "TitleBar", component.TitleBar(theme,
 				titlebar.Title("Window"),
 			)),
-			card(theme, "Toolbar", component.Toolbar(theme,
-				toolbar.Items(
-					toolbar.Item{Kind: toolbar.ItemButton, Label: "Copy"},
-					toolbar.Item{Kind: toolbar.ItemSeparator},
-					toolbar.Item{Kind: toolbar.ItemButton, Label: "Paste"},
+			card(theme, "Toolbar", component.Flow(
+				// A gogpu/ui Toolbar lays its buttons on one line and clips the
+				// overflow, so at a narrow column it would cut off the last
+				// action. The Tasteful Flow wraps the same icon+label actions
+				// onto more lines instead, keeping every action reachable.
+				component.FlowItems(
+					component.ButtonIcon(theme, toolbarIcon("add"), 16,
+						button.TextOpt("Add"), button.VariantOpt(button.TextOnly)),
+					component.ButtonIcon(theme, toolbarIcon("delete"), 16,
+						button.TextOpt("Delete"), button.VariantOpt(button.TextOnly)),
+					component.ButtonIcon(theme, toolbarIcon("settings"), 16,
+						button.TextOpt("Settings"), button.VariantOpt(button.TextOnly)),
 				),
+				component.FlowGap(8),
 			)),
 		),
 		row(
@@ -335,14 +361,20 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			)),
 		),
 		row(
-			card(theme, "Popover", component.Popover(theme,
-				popover.TriggerWidget(primitives.Text("Hover me").Color(c.Text)),
-				popover.Content(primitives.Text("Popover content").Color(c.Text)),
-			)),
-			card(theme, "Tooltip", component.Tooltip(theme,
-				popover.TriggerWidget(primitives.Text("Hover").Color(c.Text)),
-				popover.TooltipText("Tooltip text"),
-			)),
+			card(theme, "Popover", primitives.Box(
+				primitives.HBox(component.Popover(theme,
+					popover.TriggerWidget(primitives.Text("Open popover").Color(c.Text)),
+					popover.Content(primitives.Text("Popover content").Color(c.Text)),
+				)).CrossAlign(primitives.CrossAxisStart),
+				staticOverlay(theme, "popover content", "The floating box drawn over the trigger when it is open."),
+			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "Tooltip", primitives.Box(
+				primitives.HBox(component.Tooltip(theme,
+					popover.TriggerWidget(primitives.Text("Hover target").Color(c.Text)),
+					popover.TooltipText("Helpful hint"),
+				)).CrossAlign(primitives.CrossAxisStart),
+				staticOverlay(theme, "tooltip content", "A short hint that appears beside a focused element."),
+			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(
 			card(theme, "Collapsible", component.Collapsible(theme,
@@ -367,12 +399,12 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 					return primitives.Text("Item").Color(c.Text)
 				}),
 			)).Height(140)),
-			card(theme, "TabView", component.TabView(theme,
+			card(theme, "TabView", primitives.Box(component.TabView(theme,
 				[]tabview.Tab{
 					{Label: "One", Content: primitives.Text("Tab one").Color(c.Text)},
 					{Label: "Two", Content: primitives.Text("Tab two").Color(c.Text)},
 				},
-			)),
+			)).Height(120).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(
 			card(theme, "TreeView", primitives.Box(component.TreeView(theme,
@@ -417,9 +449,9 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			)).Height(140)),
 		),
 		row(
-			card(theme, "Docking", primitives.Box(component.DockingHost(theme,
-				docking.CenterContent(primitives.Text("Center").Color(c.Text)),
-			)).Height(120)),
+			card(theme, "Docking", primitives.Box(dockingWidget(theme)).Height(160)),
+		),
+		row(
 			card(theme, "Icons", iconsWidget(theme)),
 		),
 		row(
@@ -451,13 +483,16 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 					component.AlertText("Your changes could not be stored."),
 				),
 			).Gap(8)),
-			card(theme, "Tag", primitives.Box(primitives.HBox(
-				component.Tag(theme, "Neutral"),
-				component.Tag(theme, "Accent", component.TagVariantOpt(component.TagAccent)),
-				component.Tag(theme, "Success", component.TagVariantOpt(component.TagSuccess)),
-				component.Tag(theme, "Danger", component.TagVariantOpt(component.TagDanger)),
-				component.Tag(theme, "Removable", component.TagRemovable(nil)),
-			).Gap(8)).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "Tag", component.Flow(
+				component.FlowItems(
+					component.Tag(theme, "Neutral"),
+					component.Tag(theme, "Accent", component.TagVariantOpt(component.TagAccent)),
+					component.Tag(theme, "Success", component.TagVariantOpt(component.TagSuccess)),
+					component.Tag(theme, "Danger", component.TagVariantOpt(component.TagDanger)),
+					component.Tag(theme, "Removable", component.TagRemovable(nil)),
+				),
+				component.FlowGap(8),
+			)),
 		),
 		row(
 			card(theme, "Skeleton", primitives.Box(
@@ -543,6 +578,62 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			).Gap(10).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(
+			card(theme, "ChipGroup", component.ChipGroup(theme,
+				component.ChipGroupItems("All", "Running", "Queued", "Paused", "Completed", "Failed", "Cancelled"),
+				component.ChipGroupSelected(1),
+				component.ChipGroupLabel("Run status"),
+			)),
+			card(theme, "Flow", component.Flow(
+				component.FlowItems(
+					component.Tag(theme, "design"),
+					component.Tag(theme, "tokens"),
+					component.Tag(theme, "layout"),
+					component.Tag(theme, "motion"),
+					component.Tag(theme, "a11y"),
+					component.Tag(theme, "icons"),
+				),
+			)),
+		),
+		row(
+			card(theme, "ScrollArea", primitives.Box(
+				component.ScrollArea(theme, scrollAreaRows(theme),
+					component.ScrollAreaOffset(demoScrollOffset),
+				),
+			).Height(120)),
+			card(theme, "PanelSplit", primitives.Box(
+				component.PanelSplit(theme,
+					component.PanelSplitFirst(primitives.Box(
+						primitives.Text("Sidebar").FontSize(12).Color(c.TextSecondary),
+					).Padding(8).Background(c.Chrome)),
+					component.PanelSplitSecond(primitives.Box(
+						primitives.Text("Content").FontSize(12).Color(c.TextSecondary),
+					).Padding(8)),
+					component.PanelSplitSize(demoPanelSize),
+					component.PanelSplitMinFirst(80),
+					component.PanelSplitMinSecond(100),
+				),
+			).Height(120).BorderStyle(1, c.Divider)),
+		),
+		row(
+			card(theme, "Horizontal ScrollArea", primitives.Box(
+				// The content row is wider than the viewport by design, so this
+				// cannot be clipped to fit. On the CPU/offscreen path gg's bitmap
+				// text fast path (drawStringBitmap) ignores the clip stack, so the
+				// overflowed cards' labels leak past the viewport in offscreen
+				// renders; that is an accepted gogpu/gg bug (see UXPLAN.md). Shapes
+				// clip correctly, and GPU renders clip text via the scissor rect.
+				component.ScrollArea(theme, demoScrollRow(theme),
+					component.ScrollAreaHorizontal(),
+				),
+			).Height(120)),
+			card(theme, "Description", primitives.Box(
+				component.Paragraph(theme, "A horizontal scroll region: the scrollbar gutter sits at the bottom, and Left/Right scroll when the area is focused.",
+					component.ParagraphSize(tasteful.SizeSecondary),
+					component.ParagraphColor(c.TextSecondary),
+				),
+			).Height(120)),
+		),
+		row(
 			card(theme, "Avatar", primitives.Box(
 				primitives.HBox(
 					component.Avatar(theme, component.AvatarInitials("Ada Lovelace")),
@@ -600,12 +691,174 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 				),
 			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
 		),
+		row(card(theme, "Steps", component.Steps(theme,
+			component.StepsItems("Details", "Review", "Deploy"),
+			component.StepsActive(1),
+		))),
 		row(
-			card(theme, "Steps", component.Steps(theme,
-				component.StepsItems("Details", "Review", "Deploy"),
-				component.StepsActive(1),
+			card(theme, "Paragraph", primitives.Box(
+				component.Paragraph(theme, "A paragraph wraps at word boundaries instead of clipping, so long body copy stays readable at narrow widths."),
+				component.Paragraph(theme, "Secondary prose renders in the muted colour.", component.ParagraphSecondary()),
+				component.Paragraph(theme, "A bold lead-in.", component.ParagraphBold()),
+			).Gap(10).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "Surface", primitives.Box(
+				component.Surface(theme,
+					component.SurfaceVariantOpt(component.SurfacePlain),
+					component.SurfaceTitle("Plain"),
+					component.SurfaceChildren(component.Paragraph(theme, "Borderless card-like container.")),
+				),
+				component.Surface(theme,
+					component.SurfaceVariantOpt(component.SurfaceRaised),
+					component.SurfaceTitle("Raised"),
+					component.SurfaceChildren(component.Paragraph(theme, "Bordered panel above the background.")),
+				),
+				component.Surface(theme,
+					component.SurfaceVariantOpt(component.SurfaceInset),
+					component.SurfaceTitle("Inset"),
+					component.SurfaceChildren(component.Paragraph(theme, "Recessed well for field groups.")),
+				),
+			).Gap(10).CrossAlign(primitives.CrossAxisStretch)),
+		),
+		row(
+			card(theme, "PageHeader", component.PageHeader(theme,
+				component.PageHeaderTitle("Models"),
+				component.PageHeaderSubtitle("Prompts and parameters for your agents."),
+				component.PageHeaderActions(
+					component.Button(theme, button.TextOpt("New"), button.VariantOpt(button.Filled)),
+					component.Button(theme, button.TextOpt("Export"), button.VariantOpt(button.TextOnly)),
+				),
+				component.PageHeaderBelow(component.ChipGroup(theme,
+					component.ChipGroupItems("All", "Running", "Queued", "Completed", "Failed"),
+					component.ChipGroupSelected(0),
+				)),
 			)),
-			primitives.Box(),
+			card(theme, "PanelHeader", primitives.Box(
+				component.PanelHeader(theme, "Inspector",
+					component.PanelHeaderClose(func() {}),
+				),
+				component.PanelHeader(theme, "Properties",
+					component.PanelHeaderActions(
+						component.Button(theme, button.TextOpt("+"), button.VariantOpt(button.TextOnly)),
+					),
+					component.PanelHeaderClose(func() {}),
+				),
+			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+		),
+		row(
+			card(theme, "EmptyState", component.EmptyState(theme,
+				"No connections",
+				"Create a connection to start pulling data.",
+				component.EmptyStateAction(component.Button(theme, button.TextOpt("Create"), button.VariantOpt(button.Filled))),
+			)),
+			card(theme, "Empty · no action", component.EmptyState(theme,
+				"Nothing here",
+				"This panel is waiting for its first record.",
+			)),
+		),
+		row(
+			card(theme, "LoadingRow", primitives.Box(
+				component.LoadingRow(theme, "Loading models…"),
+				component.LoadingRow(theme, "Syncing changes", component.LoadingRowSize(16)),
+			).Gap(14).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "ErrorRow", primitives.Box(
+				component.ErrorRow(theme, "Could not reach the server.",
+					component.ErrorRowTitle("Connection failed"),
+					component.ErrorRowRetry(func() {}, "Try again"),
+				),
+			).Gap(10).CrossAlign(primitives.CrossAxisStart)),
+		),
+		row(
+			card(theme, "SideNav", sideNavCard(theme)),
+			card(theme, "SectionList", component.SectionList(theme,
+				component.SectionListItems(
+					component.SectionItem{Label: "General", Group: "Appearance"},
+					component.SectionItem{Label: "Appearance"},
+					component.SectionItem{Label: "Catalog", Group: "Data"},
+					component.SectionItem{Label: "Sync"},
+				),
+				component.SectionListSelected(1),
+				component.SectionListOnChange(func(int) {}),
+			)),
+		),
+		row(
+			card(theme, "Button · states", primitives.Box(
+				component.Button(theme, button.TextOpt("Filled"), button.VariantOpt(button.Filled)),
+				component.Button(theme, button.TextOpt("Disabled"), button.VariantOpt(button.Filled), button.Disabled(true)),
+				component.Button(theme, button.TextOpt("Outlined"), button.VariantOpt(button.Outlined)),
+				component.Button(theme, button.TextOpt("Text only"), button.VariantOpt(button.TextOnly)),
+			).Gap(10).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "Checkbox · states", primitives.Box(
+				component.Checkbox(theme, checkbox.LabelOpt("Checked"), checkbox.Checked(true)),
+				component.Checkbox(theme, checkbox.LabelOpt("Unchecked")),
+				component.Checkbox(theme, checkbox.LabelOpt("Disabled"), checkbox.Checked(true), checkbox.Disabled(true)),
+				component.Checkbox(theme, checkbox.LabelOpt("Disabled"), checkbox.Disabled(true)),
+			).Gap(10).CrossAlign(primitives.CrossAxisStart)),
+		),
+		row(
+			card(theme, "TextField · states", primitives.Box(
+				component.TextField(theme, textfield.Placeholder("Placeholder")),
+				component.TextField(theme, textfield.InitialValue("Filled value")),
+				component.TextField(theme, textfield.InitialValue("invalid"), textfield.Validation(func(string) string { return "Enter a valid address." })),
+				component.TextField(theme, textfield.Placeholder("Disabled"), textfield.Disabled(true)),
+			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "List & Grid · selection", primitives.Box(
+				primitives.Box(component.ListView(theme,
+					listview.ItemCount(4),
+					listview.FixedItemHeight(28),
+					listview.SelectionModeOpt(listview.SelectionSingle),
+					listview.SelectedIndex(1),
+					listview.BuildItem(func(itemCtx listview.ItemContext) widget.Widget {
+						colour := c.Text
+						if itemCtx.Selected {
+							colour = c.RowSelectedText
+						}
+						return primitives.Text("Item").Color(colour)
+					}),
+				)).CrossAlign(primitives.CrossAxisStart).Height(120),
+				primitives.Box(component.GridView(theme,
+					gridview.ItemCount(6),
+					gridview.Columns(3),
+					gridview.ItemSize(40, 40),
+					gridview.SelectionModeOpt(gridview.SelectionSingle),
+					gridview.SelectedIndex(2),
+					gridview.BuildCell(func(i int, _ gridview.CellContext) widget.Widget {
+						colour := c.Text
+						if i == 2 {
+							colour = c.RowSelectedText
+						}
+						return primitives.Text(fmt.Sprintf("%d", i+1)).Color(colour)
+					}),
+				)).CrossAlign(primitives.CrossAxisStart).Height(100),
+			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+		),
+		row(
+			card(theme, "Radio & Tabs · states", primitives.Box(
+				component.RadioGroup(theme,
+					radio.Items(
+						radio.ItemDef{Value: "a", Label: "Alpha"},
+						radio.ItemDef{Value: "b", Label: "Beta"},
+						radio.ItemDef{Value: "c", Label: "Gamma"},
+					),
+					radio.Selected("b"),
+					radio.DirectionOpt(radio.Vertical),
+				),
+				component.RadioGroup(theme,
+					radio.Items(
+						radio.ItemDef{Value: "x", Label: "Disabled"},
+						radio.ItemDef{Value: "y", Label: "Group"},
+					),
+					radio.Selected("x"),
+					radio.DirectionOpt(radio.Vertical),
+					radio.GroupDisabled(true),
+				),
+			).Gap(14).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "TabView · states", primitives.Box(component.TabView(theme,
+				[]tabview.Tab{
+					{Label: "One", Content: primitives.Text("Tab one content").Color(c.Text)},
+					{Label: "Two", Content: primitives.Text("Tab two content").Color(c.Text)},
+					{Label: "Three", Disabled: true, Content: primitives.Text("Disabled tab").Color(c.TextSecondary)},
+				},
+			)).Height(120).CrossAlign(primitives.CrossAxisStart)),
 		),
 	).
 		Padding(contentPadding).
@@ -613,13 +866,46 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 		CrossAlign(primitives.CrossAxisStretch)
 }
 
-// row builds a two-column row of relative-width widgets.
+// row builds a two-column row whose cards share one height: each card is
+// relative-width (split equally) and stretched to the tallest card's height,
+// so the bottom edges line up while still sizing to content.
 func row(children ...widget.Widget) widget.Widget {
-	expanded := make([]widget.Widget, len(children))
-	for i := range children {
-		expanded[i] = primitives.Expanded(children[i])
+	return newEqualRow(16, children...)
+}
+
+// Layout state for the ScrollArea, PanelSplit and SideNav cards lives outside
+// the tree, so the offset, the dragged width and the nav collapse survive the
+// rebuild a colour-set switch performs.
+var (
+	demoScrollOffset = state.NewSignal[float32](0)
+	demoPanelSize    = state.NewSignal[float32](110)
+	demoNavCollapsed = state.NewSignal[bool](true)
+)
+
+// scrollAreaRows is the overflowing list shown in the ScrollArea card.
+func scrollAreaRows(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	rows := make([]widget.Widget, 0, 12)
+	for i := 1; i <= 12; i++ {
+		rows = append(rows, primitives.HBox(
+			primitives.Text(fmt.Sprintf("Row %d", i)).FontSize(13).Color(c.Text),
+			primitives.Expanded(primitives.Box()),
+			primitives.Text("Action").FontSize(12).Color(c.Accent),
+		))
 	}
-	return primitives.HBox(expanded...).Gap(16)
+	return primitives.VBox(rows...).Gap(6)
+}
+
+// demoScrollRow is the overflowing row shown in the horizontal ScrollArea card.
+func demoScrollRow(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	items := make([]widget.Widget, 0, 8)
+	for i := 1; i <= 8; i++ {
+		items = append(items, primitives.Box(
+			primitives.Text(fmt.Sprintf("Card %d", i)).FontSize(13).Color(c.Text),
+		).Width(120).Height(60).Padding(8).Background(c.Surface).Rounded(6))
+	}
+	return primitives.HBox(items...).Gap(8)
 }
 
 // card wraps a component in a titled, relative-width card.
@@ -633,15 +919,122 @@ func card(theme *tasteful.Theme, title string, content widget.Widget) *primitive
 	box := primitives.Box(
 		primitives.Text(title).FontSize(14).Bold().Color(c.Text),
 		content,
-		primitives.Expanded(primitives.Box()),
 	).
-		Height(cardHeight).
 		Padding(16).
 		Gap(12).
 		Rounded(12).
 		BorderStyle(1.5, c.InputBorder)
-	box.SetRepaintBoundary(true)
+	// Deliberately NOT a repaint boundary. gogpu skips drawing descendant
+	// repaint boundaries (ListView's per-item decorators, GridView/DataTable
+	// cells) while a parent boundary is recording its scene, and the offscreen
+	// renderer has no compositor to blit them back — so a boundary card would
+	// render those viewport widgets empty. Keep cards plain so the showcase
+	// renders every widget.
 	return box
+}
+
+// staticDialog renders the open dialog state. The gogpu/ui dialog draws its
+// surface on the overlay stack, which the offscreen renderer cannot host (it
+// has no OverlayManager), so the showcase shows the dialog box statically
+// instead of an empty card.
+func staticDialog(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	return primitives.Box(
+		primitives.Text("Confirm").FontSize(tasteful.SizePanelTitle).Bold().Color(c.Text),
+		component.Paragraph(theme, "Are you sure you want to delete this model?",
+			component.ParagraphSize(tasteful.SizeSecondary),
+			component.ParagraphColor(c.TextSecondary),
+		),
+		primitives.HBox(
+			component.Button(theme, button.TextOpt("Cancel"), button.VariantOpt(button.TextOnly)),
+			component.Button(theme, button.TextOpt("OK"), button.VariantOpt(button.Filled)),
+		).Gap(8).CrossAlign(primitives.CrossAxisEnd),
+	).Padding(16).Gap(12).
+		Background(c.Surface).
+		Rounded(tasteful.Radii().L).
+		BorderStyle(1, c.InputBorder)
+}
+
+// staticOverlay renders a labelled content box to represent an overlay (popover
+// or tooltip) that the offscreen renderer cannot show. It pairs the trigger
+// (drawn by the real component above) with a static, clearly-labelled box.
+func staticOverlay(theme *tasteful.Theme, label, body string) widget.Widget {
+	c := theme.Colors
+	return primitives.Box(
+		primitives.Text(label).FontSize(11).Color(c.TextSecondary),
+		primitives.Box(
+			component.Paragraph(theme, body, component.ParagraphSize(12)),
+		).Padding(10).
+			Rounded(8).
+			Background(c.SurfaceVariant).
+			BorderStyle(1, c.InputBorder),
+	).Gap(4).CrossAlign(primitives.CrossAxisStart)
+}
+
+// toolbarIcon returns the gogpu/ui built-in icon data for name, or an empty
+// value when the name is unknown (the toolbar painter draws nothing for it).
+func toolbarIcon(name string) icon.IconData {
+	data, _ := icon.DefaultRegistry().Get(name)
+	return data
+}
+
+// dockingWidget builds a docking host with panels docked into the edge zones so
+// the tab bars and content render (a host with only centre content draws just
+// the centre widget, which reads as an empty card).
+func dockingWidget(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	host := component.DockingHost(theme,
+		docking.CenterContent(primitives.Text("Editor").FontSize(13).Color(c.Text)),
+	)
+	// At the narrow 420px content column the docked side panels are too thin to
+	// fit a title together with a close button, so the tab bar clips the label
+	// ("Explore✕"). The docking host exposes no panel minimum, so the demo
+	// keeps the side panels closeable-off: the title has the full tab width and
+	// no longer clips. The wide bottom panel keeps its close affordance.
+	host.Dock(docking.NewPanel(
+		docking.PanelTitle("Explorer"),
+		docking.PanelContent(primitives.Text("Files").FontSize(12).Color(c.TextSecondary)),
+	), docking.Left)
+	host.Dock(docking.NewPanel(
+		docking.PanelTitle("Outline"),
+		docking.PanelContent(primitives.Text("Symbols").FontSize(12).Color(c.TextSecondary)),
+	), docking.Right)
+	host.Dock(docking.NewPanel(
+		docking.PanelTitle("Terminal"),
+		docking.PanelContent(primitives.Text("$").FontSize(12).Color(c.TextSecondary)),
+		docking.Closeable(true),
+	), docking.Bottom)
+	return host
+}
+
+// sideNavCard shows the SideNav expanded and collapsed side by side, with the
+// collapse state held in the external demoNavCollapsed signal.
+func sideNavCard(theme *tasteful.Theme) widget.Widget {
+	items := func() []widget.Widget {
+		return []widget.Widget{
+			component.NavItem(theme, "Home",
+				component.NavItemIcon(icon.DefaultRegistry(), "gear"),
+				component.NavItemSelected(true),
+			),
+			component.NavItem(theme, "Search",
+				component.NavItemIcon(icon.DefaultRegistry(), "search"),
+			),
+			component.NavItem(theme, "Add",
+				component.NavItemIcon(icon.DefaultRegistry(), "plus"),
+				component.NavItemBadge(3),
+			),
+		}
+	}
+	return primitives.VBox(
+		component.SideNav(theme,
+			component.SideNavCollapsed(false),
+			component.SideNavItems(items()...),
+		),
+		component.SideNav(theme,
+			component.SideNavCollapsed(demoNavCollapsed.Get()),
+			component.SideNavItems(items()...),
+		),
+	).Gap(12).CrossAlign(primitives.CrossAxisStart)
 }
 
 // badgeWidget returns a badge sample wrapped so it keeps its intrinsic pill width.
@@ -686,8 +1079,8 @@ func iconsWidget(theme *tasteful.Theme) widget.Widget {
 
 	return primitives.Box(
 		caption("gogpu/ui built-in"),
-		primitives.HBox(builtin...).Gap(12),
+		primitives.HBox(builtin...).Gap(16),
 		caption("Phosphor"),
-		primitives.HBox(phosphorIcons...).Gap(12),
+		primitives.HBox(phosphorIcons...).Gap(16),
 	).Gap(8)
 }

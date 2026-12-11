@@ -12,7 +12,7 @@ The Tasteful Component Design System for `gogpu/ui`: a violet accent, soft purpl
 - Module: `github.com/laetho/tasteful`
 - Theme: `github.com/laetho/tasteful` (root package)
 - Component package: `github.com/laetho/tasteful/component`
-- Components: 44
+- Components: 57
 
 ## Getting started
 
@@ -46,27 +46,39 @@ btn := component.Button(theme, button.TextOpt("Submit"), button.VariantOpt(butto
 | card | `component.Card(theme, opts...)` | [references/card.md](references/card.md) |
 | checkbox | `component.Checkbox(theme, opts...)` | [references/checkbox.md](references/checkbox.md) |
 | chip | `component.Chip(theme, opts...)` | [references/chip.md](references/chip.md) |
+| chipgroup | `component.Chipgroup(theme, opts...)` | [references/chipgroup.md](references/chipgroup.md) |
 | collapsible | `component.Collapsible(theme, opts...)` | [references/collapsible.md](references/collapsible.md) |
 | datatable | `component.Datatable(theme, opts...)` | [references/datatable.md](references/datatable.md) |
 | dialog | `component.Dialog(theme, opts...)` | [references/dialog.md](references/dialog.md) |
 | divider | `component.Divider(theme, opts...)` | [references/divider.md](references/divider.md) |
 | docking | `component.Docking(theme, opts...)` | [references/docking.md](references/docking.md) |
 | dropdown | `component.Dropdown(theme, opts...)` | [references/dropdown.md](references/dropdown.md) |
+| emptystate | `component.Emptystate(theme, opts...)` | [references/emptystate.md](references/emptystate.md) |
+| errorrow | `component.Errorrow(theme, opts...)` | [references/errorrow.md](references/errorrow.md) |
 | eyebrow | `component.Eyebrow(theme, opts...)` | [references/eyebrow.md](references/eyebrow.md) |
 | field | `component.Field(theme, opts...)` | [references/field.md](references/field.md) |
+| flow | `component.Flow(theme, opts...)` | [references/flow.md](references/flow.md) |
 | gridview | `component.Gridview(theme, opts...)` | [references/gridview.md](references/gridview.md) |
 | icon | `component.Icon(theme, opts...)` | [references/icon.md](references/icon.md) |
 | linechart | `component.Linechart(theme, opts...)` | [references/linechart.md](references/linechart.md) |
 | link | `component.Link(theme, opts...)` | [references/link.md](references/link.md) |
 | listview | `component.Listview(theme, opts...)` | [references/listview.md](references/listview.md) |
+| loadingrow | `component.Loadingrow(theme, opts...)` | [references/loadingrow.md](references/loadingrow.md) |
 | menubar | `component.Menubar(theme, opts...)` | [references/menubar.md](references/menubar.md) |
+| pageheader | `component.Pageheader(theme, opts...)` | [references/pageheader.md](references/pageheader.md) |
 | pagination | `component.Pagination(theme, opts...)` | [references/pagination.md](references/pagination.md) |
+| panelheader | `component.Panelheader(theme, opts...)` | [references/panelheader.md](references/panelheader.md) |
+| panelsplit | `component.Panelsplit(theme, opts...)` | [references/panelsplit.md](references/panelsplit.md) |
+| paragraph | `component.Paragraph(theme, opts...)` | [references/paragraph.md](references/paragraph.md) |
 | popover | `component.Popover(theme, opts...)` | [references/popover.md](references/popover.md) |
 | progress | `component.Progress(theme, opts...)` | [references/progress.md](references/progress.md) |
 | progressbar | `component.Progressbar(theme, opts...)` | [references/progressbar.md](references/progressbar.md) |
 | radio | `component.Radio(theme, opts...)` | [references/radio.md](references/radio.md) |
+| scrollarea | `component.Scrollarea(theme, opts...)` | [references/scrollarea.md](references/scrollarea.md) |
 | scrollview | `component.Scrollview(theme, opts...)` | [references/scrollview.md](references/scrollview.md) |
+| sectionlist | `component.Sectionlist(theme, opts...)` | [references/sectionlist.md](references/sectionlist.md) |
 | segmented | `component.Segmented(theme, opts...)` | [references/segmented.md](references/segmented.md) |
+| sidenav | `component.Sidenav(theme, opts...)` | [references/sidenav.md](references/sidenav.md) |
 | skeleton | `component.Skeleton(theme, opts...)` | [references/skeleton.md](references/skeleton.md) |
 | slider | `component.Slider(theme, opts...)` | [references/slider.md](references/slider.md) |
 | spinner | `component.Spinner(theme, opts...)` | [references/spinner.md](references/spinner.md) |
@@ -74,6 +86,7 @@ btn := component.Button(theme, button.TextOpt("Submit"), button.VariantOpt(butto
 | statusdot | `component.Statusdot(theme, opts...)` | [references/statusdot.md](references/statusdot.md) |
 | steps | `component.Steps(theme, opts...)` | [references/steps.md](references/steps.md) |
 | stripe | `component.Stripe(theme, opts...)` | [references/stripe.md](references/stripe.md) |
+| surface | `component.Surface(theme, opts...)` | [references/surface.md](references/surface.md) |
 | switch | `component.Switch(theme, opts...)` | [references/switch.md](references/switch.md) |
 | tabview | `component.Tabview(theme, opts...)` | [references/tabview.md](references/tabview.md) |
 | tag | `component.Tag(theme, opts...)` | [references/tag.md](references/tag.md) |

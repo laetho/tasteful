@@ -42,7 +42,7 @@ func (p CollapsiblePainter) PaintHeader(canvas widget.Canvas, s collapsible.Head
 	}
 
 	if s.Focused {
-		canvas.StrokeRect(s.Bounds, p.arrowColor().WithAlpha(0.7), collapsibleFocusRingStrokeWidth)
+		canvas.StrokeRect(s.Bounds, p.arrowColor().WithAlpha(OpacityFocusRing), FocusRingWidth)
 	}
 }
 
@@ -102,14 +102,13 @@ func collapsibleTitleTextBounds(headerBounds geometry.Rect) geometry.Rect {
 
 // Tasteful collapsible constants.
 const (
-	collapsibleFontSize             float32 = 14
-	collapsibleArrowPadding         float32 = 8
-	collapsibleArrowSizeRatio       float32 = 0.35
-	collapsibleTitleLeftOffset      float32 = 32
-	collapsibleTitleRightPadding    float32 = 8
-	collapsibleFocusRingStrokeWidth float32 = 2
-	collapsibleHoverLightenFactor   float32 = 0.1
-	collapsiblePressedDarkenFactor  float32 = 0.15
+	collapsibleFontSize            float32 = SizeTitle
+	collapsibleArrowPadding        float32 = SpaceS
+	collapsibleArrowSizeRatio      float32 = 0.35
+	collapsibleTitleLeftOffset     float32 = 32
+	collapsibleTitleRightPadding   float32 = SpaceS
+	collapsibleHoverLightenFactor  float32 = 0.1
+	collapsiblePressedDarkenFactor float32 = 0.15
 )
 
 // defaultCollapsible colors (fallback when Theme is nil).

@@ -26,7 +26,7 @@ func (p DockingPainter) resolveColors() docking.ZoneColorScheme {
 		ActiveTabText:       c.Accent,
 		InactiveTabText:     c.TextSecondary,
 		ActiveTabBackground: c.Accent,
-		HoverBackground:     c.Text.WithAlpha(0.04),
+		HoverBackground:     c.Text.WithAlpha(OpacityRowHover),
 		Border:              c.Divider,
 		CloseButton:         c.TextSecondary,
 	}
@@ -101,12 +101,12 @@ func paintDockingZoneTab(canvas widget.Canvas, ts *docking.ZoneTabState, colors 
 // Tasteful docking constants.
 const (
 	dockingTabBarHeight       float32 = 32
-	dockingTabFontSize        float32 = 12
+	dockingTabFontSize        float32 = SizeSecondary
 	dockingTabMinWidth        float32 = 80
 	dockingTabMaxWidth        float32 = 200
-	dockingTabPaddingX        float32 = 12
+	dockingTabPaddingX        float32 = SpaceSM
 	dockingCloseButtonSize    float32 = 14
-	dockingCloseButtonPadding float32 = 6
+	dockingCloseButtonPadding float32 = SpaceXSM
 	dockingIndicatorHeight    float32 = 2
 	dockingBorderWidth        float32 = 1
 )

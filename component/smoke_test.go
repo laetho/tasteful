@@ -73,9 +73,9 @@ func smokeCases() []smokeCase {
 		}},
 		{"Dialog", func(th *tasteful.Theme) widget.Widget {
 			return component.Dialog(th,
-				dialog.Title("Confirm"),
-				dialog.Content(primitives.Text("Body")),
-				dialog.Actions(dialog.Action{Label: "Cancel"}, dialog.Action{Label: "OK"}),
+				component.DialogTitle("Confirm"),
+				component.DialogContent(primitives.Text("Body")),
+				component.DialogActions(dialog.Action{Label: "Cancel"}, dialog.Action{Label: "OK"}),
 			)
 		}},
 		{"Divider", func(th *tasteful.Theme) widget.Widget { return component.Divider(th) }},
@@ -150,6 +150,21 @@ func smokeCases() []smokeCase {
 		{"ScrollView", func(th *tasteful.Theme) widget.Widget {
 			return component.ScrollView(th, primitives.Text("content"))
 		}},
+		{"ChipGroup", func(th *tasteful.Theme) widget.Widget {
+			return component.ChipGroup(th, component.ChipGroupItems("All", "Running"), component.ChipGroupSelected(1))
+		}},
+		{"Flow", func(th *tasteful.Theme) widget.Widget {
+			return component.Flow(component.FlowItems(component.Tag(th, "One"), component.Tag(th, "Two")))
+		}},
+		{"PanelSplit", func(th *tasteful.Theme) widget.Widget {
+			return component.PanelSplit(th,
+				component.PanelSplitFirst(primitives.Text("Side")),
+				component.PanelSplitSecond(primitives.Text("Main")),
+			)
+		}},
+		{"ScrollArea", func(th *tasteful.Theme) widget.Widget {
+			return component.ScrollArea(th, primitives.Text("Content"))
+		}},
 		{"Segmented", func(th *tasteful.Theme) widget.Widget {
 			return component.Segmented(th,
 				component.SegmentedItems("Canvas", "Split"),
@@ -195,6 +210,37 @@ func smokeCases() []smokeCase {
 		}},
 		{"TreeView", func(th *tasteful.Theme) widget.Widget {
 			return component.TreeView(th)
+		}},
+		{"EmptyState", func(th *tasteful.Theme) widget.Widget {
+			return component.EmptyState(th, "No connections", "Create one to begin.")
+		}},
+		{"ErrorRow", func(th *tasteful.Theme) widget.Widget {
+			return component.ErrorRow(th, "Could not reach the server.")
+		}},
+		{"LoadingRow", func(th *tasteful.Theme) widget.Widget {
+			return component.LoadingRow(th, "Loading…")
+		}},
+		{"PageHeader", func(th *tasteful.Theme) widget.Widget {
+			return component.PageHeader(th, component.PageHeaderTitle("Models"))
+		}},
+		{"PanelHeader", func(th *tasteful.Theme) widget.Widget {
+			return component.PanelHeader(th, "Inspector")
+		}},
+		{"SectionList", func(th *tasteful.Theme) widget.Widget {
+			return component.SectionList(th,
+				component.SectionListItems(
+					component.SectionItem{Label: "General", Group: "Appearance"},
+					component.SectionItem{Label: "Appearance"},
+				),
+			)
+		}},
+		{"SideNav", func(th *tasteful.Theme) widget.Widget {
+			return component.SideNav(th,
+				component.SideNavItems(component.NavItem(th, "Models")),
+			)
+		}},
+		{"Surface", func(th *tasteful.Theme) widget.Widget {
+			return component.Surface(th, component.SurfaceTitle("Appearance"))
 		}},
 	}
 }

@@ -21,9 +21,9 @@ func (p TreeViewPainter) resolveColors() treeview.TreeColorScheme {
 	}
 	c := p.Theme.Colors
 	return treeview.TreeColorScheme{
-		SelectionColor: c.Accent.WithAlpha(0.12),
-		HoverColor:     c.Text.WithAlpha(0.04),
-		FocusColor:     c.Accent.WithAlpha(0.7),
+		SelectionColor: c.Accent.WithAlpha(OpacitySelected),
+		HoverColor:     c.Text.WithAlpha(OpacityRowHover),
+		FocusColor:     c.Accent.WithAlpha(OpacityFocusRing),
 		LabelColor:     c.Text,
 		LineColor:      c.Divider,
 		IconColor:      c.Accent,
@@ -61,7 +61,7 @@ func (p TreeViewPainter) PaintSelection(canvas widget.Canvas, s treeview.RowPain
 		if s.ColorScheme != (treeview.TreeColorScheme{}) {
 			focusColor = s.ColorScheme.FocusColor
 		}
-		canvas.StrokeRect(s.Bounds, focusColor, treeViewFocusBorderWidth)
+		canvas.StrokeRect(s.Bounds, focusColor, FocusRingWidth)
 	}
 }
 
@@ -129,7 +129,7 @@ func (p TreeViewPainter) PaintLabel(canvas widget.Canvas, s treeview.LabelState)
 		color = s.ColorScheme.LabelColor
 	}
 	if s.Disabled {
-		color = p.resolveColors().LabelColor.WithAlpha(0.38)
+		color = p.resolveColors().LabelColor.WithAlpha(OpacityDisabledFg)
 	}
 	canvas.DrawText(s.Text, s.Bounds, treeViewLabelFontSize, color, false, widget.TextAlignLeft)
 }
@@ -145,21 +145,20 @@ func (p TreeViewPainter) PaintEmptyState(canvas widget.Canvas, bounds geometry.R
 
 // Tasteful treeview constants.
 const (
-	treeViewFocusBorderWidth   float32 = 2
 	treeViewIconHalfSize       float32 = 4
 	treeViewIconQuarterSize    float32 = 3
 	treeViewIconStrokeWidth    float32 = 1.5
 	treeViewConnectorLineWidth float32 = 1
-	treeViewLabelFontSize      float32 = 14
-	treeViewEmptyStateFontSize float32 = 14
+	treeViewLabelFontSize      float32 = SizeTitle
+	treeViewEmptyStateFontSize float32 = SizeTitle
 	treeViewEmptyStateText             = "No items"
 )
 
 // defaultTreeView colors (fallback when Theme is nil).
 var defaultTreeViewColors = treeview.TreeColorScheme{
-	SelectionColor: widget.Hex(0x6965DB).WithAlpha(0.12),
+	SelectionColor: widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
 	HoverColor:     widget.RGBA(0, 0, 0, 0.04),
-	FocusColor:     widget.Hex(0x6965DB).WithAlpha(0.7),
+	FocusColor:     widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 	LabelColor:     widget.Hex(0x1B1B1F),
 	LineColor:      widget.RGBA(0, 0, 0, 0.12),
 	IconColor:      widget.Hex(0x6965DB),

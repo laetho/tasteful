@@ -26,9 +26,9 @@ func (p RadioPainter) resolveColors() radio.RadioColorScheme {
 		SelectedFg:       c.AccentText,
 		UnselectedBorder: c.InputBorder,
 		LabelColor:       c.Text,
-		DisabledBg:       c.Text.WithAlpha(0.12),
-		DisabledFg:       c.Text.WithAlpha(0.38),
-		FocusRing:        c.Accent.WithAlpha(0.7),
+		DisabledBg:       c.Text.WithAlpha(OpacityDisabledBg),
+		DisabledFg:       c.Text.WithAlpha(OpacityDisabledFg),
+		FocusRing:        c.Accent.WithAlpha(OpacityFocusRing),
 	}
 }
 
@@ -55,11 +55,11 @@ func (p RadioPainter) PaintRadio(canvas widget.Canvas, state radio.PaintState) {
 	if state.Label != "" {
 		labelColor := radioLabelColor(state, colors)
 		labelBounds := radioLabelBounds(state.Bounds)
-		canvas.DrawText(state.Label, labelBounds, radioFontSize, labelColor, false, widget.TextAlignLeft)
+		canvas.DrawText(state.Label, labelBounds, p.Theme.FontSize(radioFontSize), labelColor, false, widget.TextAlignLeft)
 	}
 
 	if state.Focused && !state.Disabled {
-		canvas.StrokeCircle(center, radius+radioFocusRingOffset, colors.FocusRing, radioFocusRingStrokeWidth)
+		canvas.StrokeCircle(center, radius+FocusRingOffset, colors.FocusRing, FocusRingWidth)
 	}
 }
 
@@ -76,7 +76,7 @@ func paintTastefulSelectedRadio(canvas widget.Canvas, center geometry.Point, rad
 	if state.Disabled {
 		fg = colors.DisabledFg
 	}
-	canvas.DrawCircle(center, radioInnerRadius, fg)
+	canvas.DrawCircle(center, radioInnerR, fg)
 }
 
 func paintTastefulUnselectedRadio(canvas widget.Canvas, center geometry.Point, radius float32, state radio.PaintState, colors radio.RadioColorScheme) {
@@ -108,14 +108,14 @@ func applyRadioState(base widget.Color, hovered, pressed bool) widget.Color {
 
 func radioCircleGeometry(bounds geometry.Rect) (geometry.Point, float32) {
 	h := bounds.Height()
-	cx := bounds.Min.X + radioOuterRadius
+	cx := bounds.Min.X + radioOuterR
 	cy := bounds.Min.Y + h/2
-	return geometry.Pt(cx, cy), radioOuterRadius
+	return geometry.Pt(cx, cy), radioOuterR
 }
 
 func radioLabelBounds(bounds geometry.Rect) geometry.Rect {
-	labelX := bounds.Min.X + radioOuterRadius*2 + radioLabelGap
-	labelW := bounds.Width() - radioOuterRadius*2 - radioLabelGap
+	labelX := bounds.Min.X + radioOuterR*2 + radioLabelGap
+	labelW := bounds.Width() - radioOuterR*2 - radioLabelGap
 	if labelW < 0 {
 		labelW = 0
 	}
@@ -124,15 +124,13 @@ func radioLabelBounds(bounds geometry.Rect) geometry.Rect {
 
 // Tasteful radio constants.
 const (
-	radioOuterRadius          float32 = 9
-	radioInnerRadius          float32 = 4.5
-	radioLabelGap             float32 = 8
-	radioBorderStrokeWidth    float32 = 2
-	radioFontSize             float32 = 14
-	radioFocusRingOffset      float32 = 2
-	radioFocusRingStrokeWidth float32 = 2
-	radioHoverLightenFactor   float32 = 0.1
-	radioPressedDarkenFactor  float32 = 0.15
+	radioOuterR              float32 = 9   // radio circle radius (geometry, not a corner radius)
+	radioInnerR              float32 = 4.5 // selected inner dot radius
+	radioLabelGap            float32 = SpaceS
+	radioBorderStrokeWidth   float32 = 2
+	radioFontSize            float32 = SizeTitle
+	radioHoverLightenFactor  float32 = 0.1
+	radioPressedDarkenFactor float32 = 0.15
 )
 
 // defaultRadioColors holds the default Tasteful color scheme for radio buttons.
@@ -143,17 +141,17 @@ var defaultRadioColors = radio.RadioColorScheme{
 	LabelColor:       widget.Hex(0x1B1B1F),
 	DisabledBg:       widget.RGBA(0.106, 0.106, 0.122, 0.12),
 	DisabledFg:       widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	FocusRing:        widget.Hex(0x6965DB).WithAlpha(0.7),
+	FocusRing:        widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 }
 
 // RadioCircleRadius returns the outer radio circle radius.
-func (RadioPainter) RadioCircleRadius() float32 { return radioOuterRadius }
+func (RadioPainter) RadioCircleRadius() float32 { return radioOuterR }
 
 // RadioLabelGap returns the gap between the radio circle and label text.
 func (RadioPainter) RadioLabelGap() float32 { return radioLabelGap }
 
 // RadioFontSize returns the font size for the label text.
-func (RadioPainter) RadioFontSize() float32 { return radioFontSize }
+func (p RadioPainter) RadioFontSize() float32 { return p.Theme.FontSize(radioFontSize) }
 
 // RadioItemPadding returns the vertical padding around a radio item.
 func (RadioPainter) RadioItemPadding() float32 { return radioLabelGap }

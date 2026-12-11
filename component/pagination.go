@@ -142,14 +142,14 @@ func (p *paginationWidget) Draw(_ widget.Context, canvas widget.Canvas) {
 		}
 		selected := cell.number == p.cfg.page
 		if selected {
-			canvas.DrawRoundRect(rect, cs.Accent.WithAlpha(alpha), cardRadius()*0.75)
+			canvas.DrawRoundRect(rect, cs.Accent.WithAlpha(alpha), cardRadius(p.theme)*0.75)
 			canvas.DrawText(strconv.Itoa(cell.number), rect, paginationFontSize, cs.AccentText.WithAlpha(alpha), true, widget.TextAlignCenter)
 			continue
 		}
 		canvas.DrawText(strconv.Itoa(cell.number), rect, paginationFontSize, cs.TextSecondary.WithAlpha(alpha), false, widget.TextAlignCenter)
 	}
 	if p.IsFocused() && !p.cfg.disabled {
-		canvas.StrokeRoundRect(b.Expand(2), cs.Accent.WithAlpha(0.6), cardRadius(), 2)
+		canvas.StrokeRoundRect(b.Expand(2), cs.Accent.WithAlpha(0.6), cardRadius(p.theme), 2)
 	}
 }
 

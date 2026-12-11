@@ -193,8 +193,8 @@ func lineChartFormatLabel(value, yMin, yMax float64) string {
 // Tasteful linechart constants.
 const (
 	lineChartLabelAreaWidth float32 = 48
-	lineChartLabelPadding   float32 = 4
-	lineChartLabelFontSize  float32 = 11
+	lineChartLabelPadding   float32 = SpaceXS
+	lineChartLabelFontSize  float32 = SizeHint
 	lineChartGridDivisions  int     = 4
 	lineChartGridLineWidth  float32 = 1
 	lineChartLineWidth      float32 = 2

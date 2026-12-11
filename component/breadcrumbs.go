@@ -42,13 +42,18 @@ func Breadcrumbs(theme *tasteful.Theme, items ...BreadcrumbItem) *primitives.Box
 		}
 		switch {
 		case item.Current:
-			parts = append(parts, primitives.Text(item.Label).FontSize(13).Bold().Color(cs.Text))
+			parts = append(parts, primitives.Text(item.Label).FontSize(theme.FontSize(tasteful.SizeBody)).Bold().Color(cs.Text))
 		case item.OnClick == nil:
-			parts = append(parts, primitives.Text(item.Label).FontSize(13).Color(cs.TextSecondary))
+			parts = append(parts, primitives.Text(item.Label).FontSize(theme.FontSize(tasteful.SizeBody)).Color(cs.TextSecondary))
 		default:
-			parts = append(parts, Link(theme, item.Label, item.OnClick, LinkFontSize(13)))
+			parts = append(parts, Link(theme, item.Label, item.OnClick, LinkFontSize(tasteful.SizeBody)))
 		}
 	}
 
-	return primitives.HBox(parts...).Gap(6)
+	// Flow lays the trail out left to right and wraps whole items (a label
+	// plus its separator) onto a new line when they would be clipped, instead
+	// of the HBox approach that cut the last label off mid-word at narrow
+	// widths. The single box wrapper keeps the public API unchanged while the
+	// flow provides the wrap and per-line vertical centring.
+	return primitives.Box(Flow(FlowItems(parts...), FlowGap(6)))
 }

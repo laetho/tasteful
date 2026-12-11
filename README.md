@@ -11,7 +11,7 @@ agent skill. The runtime deliverable is Go painters and styled widget constructo
 
 | Package | Purpose |
 | --- | --- |
-| `omarchy` | Reads the active Omarchy desktop palette (`colors.toml`) and converts it into a Tasteful `ColorScheme` — `Discover()`, `Load(dir)`, `(*Palette).Scheme()`, `(*Palette).Theme()`. |
+| `omarchy` | Reads the active Omarchy desktop palette (`colors.toml`) and converts it into a Tasteful `ColorScheme` — `Discover()`, `Load(dir)`, `(*Palette).Scheme()`, `(*Palette).Theme()`. `ThemeFromSystem` and `Watch` additionally fold in the live desktop signals: Hyprland corner rounding, the shell text size, the monospace family, and the reduced-motion flag. |
 | `tasteful` | The module root: a `ColorScheme` (light + dark), a `Theme` with `AsTheme() *theme.Theme`, and per-component painters (`ButtonPainter`, `CheckboxPainter`, `BadgePainter`, `ProgressPainter`). |
 | `component` | Tasteful-styled convenience constructors that wire the matching painter by default. |
 | `cmd/gendocs` | Generates `docs/` and `agent-skills/go-tasteful/` from the CUE metadata in `cues/`. |
@@ -75,12 +75,15 @@ overrides the default Tasteful painter.
 - **Surfaces:** soft purple-tinted greys, with a violet `row-selected` highlight.
 - **Type:** the `Assistant` font family at a 13px base size.
 - **Radii:** buttons/inputs 6px, cards 8px, modals 12px, pills `full`.
+- **Spacing:** a shared `SpaceXXS`…`SpaceXXXL` scale (2/4/8/16/24/32/48/64) in `spacing.go`.
+- **Size:** `ControlHeight` (32) and `ControlHeightCompact` (24) in `sizes.go`; icons use `IconSizeSM`…`IconSizeXL` (14/16/18/21).
+- **Type:** the `SizeEyebrow`…`SizeHeading` scale (10/11/12/13/14/16/20) in `typography.go`.
 
 The full token set (light + dark) lives in `cues/tokens.cue` and is documented in `docs/index.md`.
 
 ## Components
 
-Tasteful ships **44 components**. The table below lists the ones with a distinct
+Tasteful ships **57 components**. The table below lists the ones with a distinct
 implementation; every other `gogpu/ui` core widget is ported as
 `component.X(theme, opts...)` with a matching `tasteful.XPainter`.
 
@@ -107,11 +110,27 @@ implementation; every other `gogpu/ui` core widget is ported as
 | Eyebrow | `component.Eyebrow(theme, label, opts...)` | composition (`primitives`, letter-tracked caps caption) |
 | Segmented | `component.Segmented(theme, opts...)` | custom widget (animated indicator, arrow keys) |
 | StatusDot | `component.StatusDot(theme, opts...)` | custom widget (sync dot, pulsing when busy) |
+| Flow | `component.Flow(opts...)` | custom layout (wrapping row) |
+| ChipGroup | `component.ChipGroup(theme, opts...)` | custom widget (wrapping single-choice chips, a11y) |
+| ScrollArea | `component.ScrollArea(theme, content, opts...)` | custom widget over `scrollview` (gutter, persisted offset, clamping, stick-to-end) |
+| PanelSplit | `component.PanelSplit(theme, opts...)` | custom widget over `splitview` (pixel-sized pane, min sizes at every width) |
+| Paragraph | `component.Paragraph(theme, text, opts...)` | composition (`RichText`; wraps words) |
+| Surface | `component.Surface(theme, opts...)` | composition (`primitives`) |
+| PageHeader | `component.PageHeader(theme, opts...)` | custom widget (wrapping subtitle, wrapping actions, below slot) |
+| PanelHeader | `component.PanelHeader(theme, title, opts...)` | composition (`primitives`, icon-only close) |
+| EmptyState | `component.EmptyState(theme, title, hint, opts...)` | composition (centred, wrapping) |
+| LoadingRow | `component.LoadingRow(theme, label, opts...)` | composition (`spinner` + text) |
+| ErrorRow | `component.ErrorRow(theme, message, opts...)` | composition (danger, retry link) |
+| SideNav | `component.SideNav(theme, opts...)` | custom widget (nav items, icon-rail collapse, a11y) |
+| SectionList | `component.SectionList(theme, opts...)` | custom widget (single-choice, group headings, a11y) |
 
-Divider, Card, Alert, Tag, Skeleton, Link and Breadcrumbs have no `gogpu/ui` core
-widget; they are composed from `primitives` and reuse the Tasteful color scheme,
-radii, and typography. `Link` is focusable and clickable; `Card`, `Alert`, `Tag`
-and `Divider` are styling wrappers.
+Divider, Card, Alert, Tag, Skeleton, Link, Breadcrumbs, Surface, PanelHeader,
+EmptyState, LoadingRow and ErrorRow have no `gogpu/ui` core widget; they are
+composed from `primitives` and reuse the Tasteful color scheme, radii, and
+typography. `Link` is focusable and clickable; the other styling wrappers and
+compositions are static. Paragraph is a word-wrapping `RichText` line, and
+PageHeader, PanelHeader, SideNav and SectionList are interactive compositions
+with their own a11y roles.
 
 Every other `gogpu/ui` core component (radio, slider, progress bar, chip, stripe,
 text field, dropdown, dialog, title bar, toolbar, line chart, menu bar, popover,

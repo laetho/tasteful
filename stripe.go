@@ -42,7 +42,7 @@ func (p StripePainter) PaintButton(canvas widget.Canvas, state stripe.ButtonPain
 		bg = c.ActiveBg
 	}
 	if !bg.IsTransparent() {
-		canvas.DrawRoundRect(state.Bounds, bg, stripeButtonRadius)
+		canvas.DrawRoundRect(state.Bounds, bg, radiiOf(p.Theme).L)
 	}
 
 	fg := c.Fg
@@ -56,7 +56,7 @@ func (p StripePainter) PaintButton(canvas widget.Canvas, state stripe.ButtonPain
 	if state.ShowLabel && state.Label != "" {
 		canvas.PushClip(state.Bounds)
 		textBounds := stripeButtonTextBounds(state.Bounds, iconBounds)
-		canvas.DrawText(state.Label, textBounds, stripeLabelFontSize, fg, false, widget.TextAlignCenter)
+		canvas.DrawText(state.Label, textBounds, p.Theme.FontSize(stripeLabelFontSize), fg, false, widget.TextAlignCenter)
 		canvas.PopClip()
 	}
 }
@@ -78,9 +78,9 @@ func (p StripePainter) colors() stripeColors {
 	c := p.Theme.Colors
 	return stripeColors{
 		Bg:        c.Surface,
-		HoverBg:   c.Text.WithAlpha(0.08),
-		PressedBg: c.Text.WithAlpha(0.16),
-		ActiveBg:  c.Accent.WithAlpha(0.12),
+		HoverBg:   c.Text.WithAlpha(OpacityHover),
+		PressedBg: c.Text.WithAlpha(OpacityPressed),
+		ActiveBg:  c.Accent.WithAlpha(OpacitySelected),
 		Fg:        c.TextSecondary,
 		ActiveFg:  c.Accent,
 	}
@@ -116,11 +116,10 @@ func stripeButtonTextBounds(btnBounds geometry.Rect, iconRect geometry.Rect) geo
 // Tasteful stripe constants.
 const (
 	stripeIconSize         float32 = 20
-	stripeIconPaddingLabel float32 = 4
-	stripeIconTextGap      float32 = 3
-	stripeLabelFontSize    float32 = 11
-	stripeTextPaddingH     float32 = 6
-	stripeButtonRadius     float32 = 12
+	stripeIconPaddingLabel float32 = SpaceXS
+	stripeIconTextGap      float32 = SpaceXS
+	stripeLabelFontSize    float32 = SizeHint
+	stripeTextPaddingH     float32 = SpaceXSM
 )
 
 // defaultStripeColors holds the default Tasteful stripe colors.
@@ -128,7 +127,7 @@ var defaultStripeColors = stripeColors{
 	Bg:        widget.Hex(0xFFFFFF),
 	HoverBg:   widget.RGBA(0, 0, 0, 0.08),
 	PressedBg: widget.RGBA(0, 0, 0, 0.16),
-	ActiveBg:  widget.Hex(0x6965DB).WithAlpha(0.12),
+	ActiveBg:  widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
 	Fg:        widget.Hex(0x5C5C5C),
 	ActiveFg:  widget.Hex(0x6965DB),
 }

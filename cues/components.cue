@@ -197,6 +197,29 @@ Components: {
 			}
 		}
 	}
+	chipgroup: #Component & {
+		name:    "chipgroup"
+		tag:     "chipgroup"
+		painter: "component.ChipGroup (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			items: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Chip labels."
+			}
+			selected: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Index of the selected chip."
+			}
+			disabled: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Disables every chip in the group."
+			}
+		}
+	}
 	collapsible: #Component & {
 		name:    "collapsible"
 		tag:     "collapsible"
@@ -247,7 +270,7 @@ Components: {
 		name:    "dialog"
 		tag:     "dialog"
 		painter: "tasteful.DialogPainter"
-		package: "github.com/gogpu/ui/core/dialog"
+		package: "github.com/laetho/tasteful/component"
 		props: {
 			title: #Prop & {
 				type:        "string"
@@ -257,12 +280,27 @@ Components: {
 			content: #Prop & {
 				type:        "any"
 				optional:    true
-				description: "Dialog body widget."
+				description: "Dialog body widget. Measured so the dialog grows to fit it; scrolls when taller than the window."
+			}
+			actions: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Action buttons shown at the bottom, right-aligned."
 			}
 			dismissible: #Prop & {
 				type:        "boolean"
 				optional:    true
 				description: "Allows closing via backdrop or escape."
+			}
+			escapeToClose: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Allows closing via Escape (default true)."
+			}
+			onClose: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Callback invoked when the dialog closes for any reason."
 			}
 		}
 	}
@@ -336,6 +374,47 @@ Components: {
 			}
 		}
 	}
+	emptystate: #Component & {
+		name:    "emptystate"
+		tag:     "emptystate"
+		painter: "component.EmptyState (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			title: #Prop & {
+				type:        "string"
+				optional:    false
+				description: "Bold heading shown in the centred column."
+			}
+			hint: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Secondary hint text that wraps below the title."
+			}
+			padding: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Inner padding in logical pixels (default 24)."
+			}
+		}
+	}
+	errorrow: #Component & {
+		name:    "errorrow"
+		tag:     "errorrow"
+		painter: "component.ErrorRow (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			message: #Prop & {
+				type:        "string"
+				optional:    false
+				description: "Error message, rendered in the danger colour and wrapped."
+			}
+			title: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Optional bold error heading above the message."
+			}
+		}
+	}
 	eyebrow: #Component & {
 		name:    "eyebrow"
 		tag:     "eyebrow"
@@ -384,6 +463,29 @@ Components: {
 				type:        "boolean"
 				optional:    true
 				description: "Marks the label with an asterisk."
+			}
+		}
+	}
+	flow: #Component & {
+		name:    "flow"
+		tag:     "flow"
+		painter: "component.Flow (layout)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			items: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Widgets laid out in reading order."
+			}
+			gap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Horizontal gap between items (default 8)."
+			}
+			runGap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Vertical gap between wrapped lines (default: the gap)."
 			}
 		}
 	}
@@ -507,6 +609,24 @@ Components: {
 			}
 		}
 	}
+	loadingrow: #Component & {
+		name:    "loadingrow"
+		tag:     "loadingrow"
+		painter: "component.LoadingRow (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			label: #Prop & {
+				type:        "string"
+				optional:    false
+				description: "Label shown beside the spinner."
+			}
+			size: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Spinner diameter in logical pixels (default 20)."
+			}
+		}
+	}
 	menubar: #Component & {
 		name:    "menubar"
 		tag:     "menu"
@@ -540,6 +660,123 @@ Components: {
 				type:        "boolean"
 				optional:    true
 				description: "Disables interaction and dims the control."
+			}
+		}
+	}
+	panelsplit: #Component & {
+		name:    "panelsplit"
+		tag:     "panelsplit"
+		painter: "tasteful.SplitViewPainter"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			first: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Widget shown in the first pane."
+			}
+			second: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Widget shown in the second pane."
+			}
+			size: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Signal holding the sized pane's width (or height) in logical pixels."
+			}
+			sizeSecond: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Sizes the second pane instead of the first."
+			}
+			minFirst: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Minimum size of the first pane."
+			}
+			minSecond: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Minimum size of the second pane."
+			}
+			collapsed: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Signal driving the sized pane to zero width; kept across tree rebuilds."
+			}
+		}
+	}
+	pageheader: #Component & {
+		name:    "pageheader"
+		tag:     "pageheader"
+		painter: "component.PageHeader (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			title: #Prop & {
+				type:        "string"
+				optional:    false
+				description: "Page title, rendered bold at the heading size."
+			}
+			subtitle: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Secondary subtitle that wraps to the available width."
+			}
+			gap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Vertical spacing between rows (default 8)."
+			}
+		}
+	}
+	panelheader: #Component & {
+		name:    "panelheader"
+		tag:     "panelheader"
+		painter: "component.PanelHeader (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			title: #Prop & {
+				type:        "string"
+				optional:    false
+				description: "Panel title, rendered bold at the panel-title size."
+			}
+			gap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Spacing between title, actions and close button (default 8)."
+			}
+		}
+	}
+	paragraph: #Component & {
+		name:    "paragraph"
+		tag:     "paragraph"
+		painter: "component.Paragraph (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			text: #Prop & {
+				type:        "string"
+				optional:    false
+				description: "Body text, wrapped at word boundaries."
+			}
+			size: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Font size in logical pixels (default BodySize, 13)."
+			}
+			color: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Text color; overrides the theme default and secondary."
+			}
+			secondary: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Uses the muted TextSecondary colour."
+			}
+			bold: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Renders the text in bold."
 			}
 		}
 	}
@@ -616,6 +853,44 @@ Components: {
 			}
 		}
 	}
+	scrollarea: #Component & {
+		name:    "scrollarea"
+		tag:     "scrollarea"
+		painter: "tasteful.ScrollViewPainter"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			content: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Scrollable content widget."
+			}
+			offset: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Signal holding the vertical offset, kept across tree rebuilds."
+			}
+			stickToEnd: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Predicate; while true the view follows the end of the content."
+			}
+			gutter: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Reserves the scrollbar gutter (default true)."
+			}
+			scrollStep: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Pixels scrolled per arrow key (default 40)."
+			}
+			horizontal: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Scrolls along X: offset signal holds the horizontal offset, gutter at the bottom, Left/Right/Home/End keys."
+			}
+		}
+	}
 	scrollview: #Component & {
 		name:    "scrollview"
 		tag:     "scrollview"
@@ -632,6 +907,29 @@ Components: {
 				optional:    true
 				values:      ["Vertical", "Horizontal"]
 				description: "Scroll axis."
+			}
+		}
+	}
+	sectionlist: #Component & {
+		name:    "sectionlist"
+		tag:     "sectionlist"
+		painter: "component.SectionList (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			items: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Rows: label and optional group heading."
+			}
+			selected: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Index of the selected row."
+			}
+			disabled: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Disables interaction and dims the list."
 			}
 		}
 	}
@@ -655,6 +953,29 @@ Components: {
 				type:        "boolean"
 				optional:    true
 				description: "Disables interaction and dims the control."
+			}
+		}
+	}
+	sidenav: #Component & {
+		name:    "sidenav"
+		tag:     "sidenav"
+		painter: "component.SideNav (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			items: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Nav items and groups shown in the navigation."
+			}
+			collapsed: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Drives the icon-only rail mode; label stays accessible."
+			}
+			gap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Vertical spacing between items/groups (default 4)."
 			}
 		}
 	}
@@ -817,6 +1138,35 @@ Components: {
 				type:        "boolean"
 				optional:    true
 				description: "Draws labels below the icons."
+			}
+		}
+	}
+	surface: #Component & {
+		name:    "surface"
+		tag:     "surface"
+		painter: "component.Surface (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			title: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Optional heading shown above the body."
+			}
+			variant: #Prop & {
+				type:        "enum"
+				optional:    true
+				values:      ["Plain", "Raised", "Inset"]
+				description: "Visual treatment: plain, bordered, or recessed."
+			}
+			padding: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Inner padding in logical pixels (default 16)."
+			}
+			gap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Vertical spacing between children (default 16)."
 			}
 		}
 	}

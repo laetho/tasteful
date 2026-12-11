@@ -28,10 +28,9 @@ const (
 )
 
 const (
-	statusDotSize    float32 = 6
-	statusDotGap     float32 = 7
-	statusDotFont    float32 = 12
-	statusDotPulseMS float32 = 1000
+	statusDotSize float32 = 6
+	statusDotGap  float32 = 7
+	statusDotFont float32 = 12
 )
 
 // statusDotConfig holds the resolved options for a [StatusDot].
@@ -68,7 +67,7 @@ func StatusDotPulse(v bool) StatusDotOption {
 
 // StatusDot renders the small status indicator the design language uses next to sync
 // state: a 6px circle whose colour encodes the state, optionally followed by
-// a label. Busy dots pulse once per second.
+// a label. Busy dots pulse on the [tasteful.MotionLoop] cadence.
 //
 //	component.StatusDot(theme, component.StatusDotVariant(component.StatusBusy), component.StatusDotLabel("Saving…"))
 func StatusDot(theme *tasteful.Theme, opts ...StatusDotOption) widget.Widget {
@@ -78,7 +77,7 @@ func StatusDot(theme *tasteful.Theme, opts ...StatusDotOption) widget.Widget {
 	}
 	d := &statusDotWidget{theme: theme, cfg: cfg}
 	if cfg.label != "" {
-		d.label = primitives.Text(cfg.label).FontSize(statusDotFont)
+		d.label = primitives.Text(cfg.label).FontSize(theme.FontSize(statusDotFont))
 	}
 	return d
 }
@@ -135,15 +134,22 @@ func (d *statusDotWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	}
 
 	if d.pulses() {
-		if d.started.IsZero() {
-			d.started = ctx.Now()
+		if reducedMotion(d.theme) {
+			// A busy dot still reads as busy without pulsing: render it at its
+			// base colour and do not animate.
+		} else {
+			if d.started.IsZero() {
+				d.started = ctx.Now()
+			}
+			// Triangle wave over the theme's loop period, alternating
+			// 0.35..1 alpha.
+			loopMS := int64(motionOf(d.theme).Loop / time.Millisecond)
+			elapsed := float32(ctx.Now().Sub(d.started).Milliseconds() % loopMS)
+			phase := elapsed / float32(loopMS)
+			wave := 1 - float32(math.Abs(float64(2*phase-1)))
+			color = color.WithAlpha(0.35 + 0.65*wave)
+			d.schedule(ctx)
 		}
-		// Triangle wave over statusDotPulseMS, alternating 0.35..1 alpha.
-		elapsed := float32(ctx.Now().Sub(d.started).Milliseconds() % int64(statusDotPulseMS))
-		phase := elapsed / statusDotPulseMS
-		wave := 1 - float32(math.Abs(float64(2*phase-1)))
-		color = color.WithAlpha(0.35 + 0.65*wave)
-		d.schedule(ctx)
 	}
 
 	diameter := d.cfg.size

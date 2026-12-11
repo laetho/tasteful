@@ -28,15 +28,15 @@ func (p DropdownPainter) resolveColors() dropdown.DropdownColorScheme {
 		FocusBorder:     c.Accent,
 		TextColor:       c.Text,
 		PlaceholderText: c.TextSecondary,
-		DisabledBg:      c.Text.WithAlpha(0.06),
-		DisabledFg:      c.Text.WithAlpha(0.38),
+		DisabledBg:      c.Text.WithAlpha(OpacitySubtle),
+		DisabledFg:      c.Text.WithAlpha(OpacityDisabledFg),
 		MenuBg:          c.Surface,
 		MenuBorder:      c.Divider,
-		ItemHover:       c.Accent.WithAlpha(0.08),
-		ItemSelected:    c.Accent.WithAlpha(0.12),
-		ItemDisabled:    c.Text.WithAlpha(0.38),
+		ItemHover:       c.Accent.WithAlpha(OpacityHover),
+		ItemSelected:    c.Accent.WithAlpha(OpacitySelected),
+		ItemDisabled:    c.Text.WithAlpha(OpacityDisabledFg),
 		ChevronColor:    c.TextSecondary,
-		FocusRing:       c.Accent.WithAlpha(0.7),
+		FocusRing:       c.Accent.WithAlpha(OpacityFocusRing),
 	}
 }
 
@@ -54,7 +54,7 @@ func (p DropdownPainter) PaintTrigger(canvas widget.Canvas, st *dropdown.Trigger
 	if st.Disabled {
 		bg = colors.DisabledBg
 	}
-	canvas.DrawRoundRect(st.Bounds, bg, dropdownRadius)
+	canvas.DrawRoundRect(st.Bounds, bg, radiiOf(p.Theme).M)
 
 	borderColor := colors.Border
 	borderWidth := dropdownBorderWidth
@@ -63,9 +63,11 @@ func (p DropdownPainter) PaintTrigger(canvas widget.Canvas, st *dropdown.Trigger
 		borderWidth = dropdownFocusBorderWidth
 	}
 	if st.Disabled {
-		borderColor = colors.DisabledFg
+		// Keep the trigger outline legible when disabled (DisabledFg fades to
+		// near-invisible on dark surfaces): use the normal input border.
+		borderColor = colors.Border
 	}
-	canvas.StrokeRoundRect(st.Bounds, borderColor, dropdownRadius, borderWidth)
+	canvas.StrokeRoundRect(st.Bounds, borderColor, radiiOf(p.Theme).M, borderWidth)
 
 	textColor := colors.TextColor
 	if st.IsPlaceholder {
@@ -78,7 +80,7 @@ func (p DropdownPainter) PaintTrigger(canvas widget.Canvas, st *dropdown.Trigger
 		Min: geometry.Pt(st.Bounds.Min.X+dropdownPaddingH, st.Bounds.Min.Y),
 		Max: geometry.Pt(st.Bounds.Max.X-dropdownChevronWidth-dropdownPaddingH, st.Bounds.Max.Y),
 	}
-	canvas.DrawText(st.SelectedText, textBounds, dropdownFontSize, textColor, false, widget.TextAlignLeft)
+	canvas.DrawText(st.SelectedText, textBounds, p.Theme.FontSize(dropdownFontSize), textColor, false, widget.TextAlignLeft)
 
 	chevronColor := colors.ChevronColor
 	if st.Disabled {
@@ -99,8 +101,8 @@ func (p DropdownPainter) PaintMenu(canvas widget.Canvas, st *dropdown.MenuPaintS
 		colors = p.resolveColors()
 	}
 
-	canvas.DrawRoundRect(st.Bounds, colors.MenuBg, dropdownMenuRadius)
-	canvas.StrokeRoundRect(st.Bounds, colors.MenuBorder, dropdownMenuRadius, dropdownBorderWidth)
+	canvas.DrawRoundRect(st.Bounds, colors.MenuBg, radiiOf(p.Theme).M)
+	canvas.StrokeRoundRect(st.Bounds, colors.MenuBorder, radiiOf(p.Theme).M, dropdownBorderWidth)
 
 	canvas.PushClip(st.Bounds)
 	defer canvas.PopClip()
@@ -133,7 +135,7 @@ func (p DropdownPainter) PaintMenu(canvas widget.Canvas, st *dropdown.MenuPaintS
 			Min: geometry.Pt(itemRect.Min.X+dropdownPaddingH, itemRect.Min.Y),
 			Max: geometry.Pt(itemRect.Max.X-dropdownPaddingH, itemRect.Max.Y),
 		}
-		canvas.DrawText(item.DisplayText(), textRect, dropdownFontSize, textColor, false, widget.TextAlignLeft)
+		canvas.DrawText(item.DisplayText(), textRect, p.Theme.FontSize(dropdownFontSize), textColor, false, widget.TextAlignLeft)
 	}
 }
 
@@ -150,12 +152,10 @@ func drawDropdownChevron(canvas widget.Canvas, center geometry.Point, open bool,
 
 // Tasteful dropdown constants.
 const (
-	dropdownRadius           float32 = 8
-	dropdownMenuRadius       float32 = 8
 	dropdownBorderWidth      float32 = 1
 	dropdownFocusBorderWidth float32 = 2
-	dropdownPaddingH         float32 = 16
-	dropdownFontSize         float32 = 14
+	dropdownPaddingH         float32 = SpaceM
+	dropdownFontSize         float32 = SizeTitle
 	dropdownChevronWidth     float32 = 24
 	dropdownChevronSize      float32 = 5
 )
@@ -171,11 +171,11 @@ var defaultDropdownColors = dropdown.DropdownColorScheme{
 	DisabledFg:      widget.RGBA(0.106, 0.106, 0.122, 0.38),
 	MenuBg:          widget.Hex(0xFFFFFF),
 	MenuBorder:      widget.RGBA(0, 0, 0, 0.12),
-	ItemHover:       widget.Hex(0x6965DB).WithAlpha(0.08),
-	ItemSelected:    widget.Hex(0x6965DB).WithAlpha(0.12),
+	ItemHover:       widget.Hex(0x6965DB).WithAlpha(OpacityHover),
+	ItemSelected:    widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
 	ItemDisabled:    widget.RGBA(0.106, 0.106, 0.122, 0.38),
 	ChevronColor:    widget.Hex(0x5C5C5C),
-	FocusRing:       widget.Hex(0x6965DB).WithAlpha(0.7),
+	FocusRing:       widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 }
 
 // Compile-time check.

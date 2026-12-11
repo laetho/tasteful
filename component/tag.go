@@ -68,10 +68,11 @@ func TagFontSize(v float32) TagOption {
 //	component.Tag(theme, "production", component.TagVariantOpt(component.TagDanger))
 func Tag(theme *tasteful.Theme, label string, opts ...TagOption) *primitives.BoxWidget {
 	cs := colorsOf(theme)
-	cfg := tagConfig{variant: TagNeutral, fontSize: 12}
+	cfg := tagConfig{variant: TagNeutral, fontSize: tasteful.SizeSecondary}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
+	cfg.fontSize = theme.FontSize(cfg.fontSize)
 
 	fg, bg, border := tagColors(cs, cfg.variant)
 
@@ -88,7 +89,7 @@ func Tag(theme *tasteful.Theme, label string, opts ...TagOption) *primitives.Box
 
 	return primitives.Box(primitives.HBox(parts...).Gap(4)).
 		PaddingXY(8, 3).
-		Rounded(pillRadius()).
+		Rounded(pillRadius(theme)).
 		Background(bg).
 		BorderStyle(1, border)
 }

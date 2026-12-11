@@ -59,6 +59,13 @@ Docs: {
 			{heading: "Usage", body: "Selectable chips toggle on click and draw the selected state with the accent tint."},
 		]
 	}
+	chipgroup: #DocBlock & {
+		title:   "Chip Group"
+		summary: "A single-choice set of chips that wraps onto further lines."
+		sections: [
+			{heading: "Usage", body: "Use it for filters and for section lists too long for a segmented control. The selected chip stays selected when clicked again."},
+		]
+	}
 	collapsible: #DocBlock & {
 		title:   "Collapsible"
 		summary: "A titled section that expands to reveal its content."
@@ -101,6 +108,20 @@ Docs: {
 			{heading: "Usage", body: "Pass the item labels and listen for the selected index."},
 		]
 	}
+	emptystate: #DocBlock & {
+		title:   "Empty State"
+		summary: "A centred placeholder for a page or panel with nothing to show yet."
+		sections: [
+			{heading: "Usage", body: "Give it a bold title, one line of hint, and an action that creates the content. Use it to replace a blank page."},
+		]
+	}
+	errorrow: #DocBlock & {
+		title:   "Error Row"
+		summary: "A danger-toned message with an optional retry link, for a failed section."
+		sections: [
+			{heading: "Usage", body: "Place it inline where a section failed to load. Keep the message to one sentence and offer a single retry affordance."},
+		]
+	}
 	eyebrow: #DocBlock & {
 		title:   "Eyebrow"
 		summary: "A small uppercase label with letter tracking, used above a section."
@@ -113,6 +134,13 @@ Docs: {
 		summary: "A labelled form row that wraps any control with hint and error text."
 		sections: [
 			{heading: "Usage", body: "Wrap an input, set a hint for guidance, and set an error to surface validation. The error replaces the hint."},
+		]
+	}
+	flow: #DocBlock & {
+		title:   "Flow"
+		summary: "Lays items out left to right and wraps them onto new lines."
+		sections: [
+			{heading: "Usage", body: "Wrap chip rows, filter bars and toolbars in a flow so they stay reachable in narrow windows instead of being clipped."},
 		]
 	}
 	gridview: #DocBlock & {
@@ -150,6 +178,13 @@ Docs: {
 			{heading: "Usage", body: "Fix the row height so scrolling can position rows without measuring every item."},
 		]
 	}
+	loadingrow: #DocBlock & {
+		title:   "Loading Row"
+		summary: "A spinner beside a label, for a row still fetching its data."
+		sections: [
+			{heading: "Usage", body: "Use it for a section that loads asynchronously, and swap in the content or an error row when the request settles."},
+		]
+	}
 	menubar: #DocBlock & {
 		title:   "Menu Bar"
 		summary: "A horizontal bar of top-level menus with nested items."
@@ -157,11 +192,39 @@ Docs: {
 			{heading: "Usage", body: "Group actions by noun (File, Edit, View) and keep the most frequent action first."},
 		]
 	}
+	pageheader: #DocBlock & {
+		title:   "Page Header"
+		summary: "A bold title, wrapped subtitle, right-aligned actions, and an optional below slot on one baseline."
+		sections: [
+			{heading: "Usage", body: "Place it at the top of a page. Actions wrap below the title at narrow widths instead of crowding it; the below slot holds tabs or a chip group."},
+		]
+	}
 	pagination: #DocBlock & {
 		title:   "Pagination"
 		summary: "Page navigation with a compact range and ellipses for large counts."
 		sections: [
 			{heading: "Usage", body: "Pages are one-based. Arrow keys move with focus; `onChange` reports the new page."},
+		]
+	}
+	panelheader: #DocBlock & {
+		title:   "Panel Header"
+		summary: "A compact header for side panels and inspectors, with a title, actions, and a close button."
+		sections: [
+			{heading: "Usage", body: "Use it to label a side panel. Match the page-header baseline but keep the title at the panel-title size."},
+		]
+	}
+	panelsplit: #DocBlock & {
+		title:   "Panel Split"
+		summary: "A sidebar or inspector beside content, kept at a fixed pixel size."
+		sections: [
+			{heading: "Usage", body: "Hold the size in a signal outside the widget tree so it survives rebuilds; a divider drag writes the new size back. Both minimum sizes hold at every window size, and the first pane's minimum wins when both cannot fit."},
+		]
+	}
+	paragraph: #DocBlock & {
+		title:   "Paragraph"
+		summary: "Wrapped inline text that grows in height instead of clipping at narrow widths."
+		sections: [
+			{heading: "Usage", body: "Use for body and description copy that must wrap. `size` sets the font (default BodySize), `secondary` uses the muted colour, `bold` adds weight, and `color` overrides the theme default. Unlike a plain text widget, it actually wraps and draws every line."},
 		]
 	}
 	popover: #DocBlock & {
@@ -192,6 +255,13 @@ Docs: {
 			{heading: "Usage", body: "Keep the group to a handful of choices and prefer horizontal direction for short labels."},
 		]
 	}
+	scrollarea: #DocBlock & {
+		title:   "Scroll Area"
+		summary: "A scroll region for sidebars, pages, panels and transcripts, scrolling vertically or horizontally."
+		sections: [
+			{heading: "Usage", body: "It reserves a gutter so the scrollbar never covers row actions, clamps a stale offset when content shrinks, and can follow the end of growing content. Bind the offset to a signal kept outside the widget tree so it survives rebuilds. Add horizontal to scroll along X: the offset signal holds the horizontal offset, the gutter moves to the bottom, and Left/Right/Home/End scroll when focused."},
+		]
+	}
 	scrollview: #DocBlock & {
 		title:   "Scroll View"
 		summary: "A clipped viewport over scrollable content."
@@ -199,11 +269,25 @@ Docs: {
 			{heading: "Usage", body: "Place the content once; the view draws scrollbars only when the content overflows."},
 		]
 	}
+	sectionlist: #DocBlock & {
+		title:   "Section List"
+		summary: "A vertical single-choice list with group headings, for settings-style screens with many sections."
+		sections: [
+			{heading: "Usage", body: "Use it in place of a chip group that has grown past about seven items. It is a radio group to assistive tech, and arrow, Home and End keys move the selection when focused."},
+		]
+	}
 	segmented: #DocBlock & {
 		title:   "Segmented"
 		summary: "A single-select control that switches between a few views."
 		sections: [
 			{heading: "Usage", body: "Use arrows to move the selection when focused. Keep segment labels to a single word."},
+		]
+	}
+	sidenav: #DocBlock & {
+		title:   "Side Nav"
+		summary: "The app-shell sidebar navigation, stacking nav items and groups with an icon-rail collapse mode."
+		sections: [
+			{heading: "Usage", body: "Drive the collapsed mode from an external bool so it survives tree rebuilds. Each item reports its label to assistive tech even when collapsed to an icon."},
 		]
 	}
 	skeleton: #DocBlock & {
@@ -253,6 +337,13 @@ Docs: {
 		summary: "A vertical rail of icon buttons for primary navigation."
 		sections: [
 			{heading: "Usage", body: "Give each button a stable identifier and set `activeID` to mark the current section."},
+		]
+	}
+	surface: #DocBlock & {
+		title:   "Surface"
+		summary: "A one-background container with a consistent radius and optional heading."
+		sections: [
+			{heading: "Usage", body: "Prefer it over per-app card and field-group helpers so every section shares one radius. Raised adds a border; Inset uses the surface-variant colour for a recessed well."},
 		]
 	}
 	switch: #DocBlock & {

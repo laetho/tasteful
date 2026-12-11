@@ -27,8 +27,8 @@ func (p BadgePainter) resolveColors() badge.BadgeColorScheme {
 	return badge.BadgeColorScheme{
 		Background:         c.Danger,
 		Label:              c.AccentText,
-		DisabledBackground: c.Text.WithAlpha(0.12),
-		DisabledLabel:      c.Text.WithAlpha(0.38),
+		DisabledBackground: c.Text.WithAlpha(OpacityDisabledBg),
+		DisabledLabel:      c.Text.WithAlpha(OpacityDisabledFg),
 	}
 }
 
@@ -82,7 +82,7 @@ var defaultBadgeColors = badge.BadgeColorScheme{
 }
 
 // badgeFontSize is the count label font size.
-const badgeFontSize float32 = 10
+const badgeFontSize float32 = SizeEyebrow
 
 // Compile-time check.
 var _ badge.Painter = BadgePainter{}

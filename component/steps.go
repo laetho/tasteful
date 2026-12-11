@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	stepsRadius float32 = 11
+	stepsR      float32 = 11
 	stepsHeight float32 = 48
 	stepsFont   float32 = tasteful.SizeHint
 )
@@ -84,12 +84,15 @@ func (s *stepsWidget) Draw(_ widget.Context, canvas widget.Canvas) {
 		return
 	}
 	stepW := b.Width() / float32(n)
-	cy := b.Min.Y + stepsRadius
+	cy := b.Min.Y + stepsR
 
 	// Connectors first so the circles sit on top of them.
 	for i := 0; i < n-1; i++ {
-		from := b.Min.X + stepW*(float32(i)+0.5) + stepsRadius
-		to := b.Min.X + stepW*(float32(i)+1.5) - stepsRadius
+		from := b.Min.X + stepW*(float32(i)+0.5) + stepsR
+		to := b.Min.X + stepW*(float32(i)+1.5) - stepsR
+		if to <= from {
+			continue // step cells too narrow to fit a connector between the circles
+		}
 		color := cs.Divider
 		if i < s.cfg.active {
 			color = cs.Accent
@@ -99,32 +102,61 @@ func (s *stepsWidget) Draw(_ widget.Context, canvas widget.Canvas) {
 
 	for i, item := range s.cfg.items {
 		cx := b.Min.X + stepW*(float32(i)+0.5)
-		circle := geometry.NewRect(cx-stepsRadius, cy-stepsRadius, stepsRadius*2, stepsRadius*2)
+		circle := geometry.NewRect(cx-stepsR, cy-stepsR, stepsR*2, stepsR*2)
 		var label string
 		var labelColor widget.Color
 		var bold bool
 		switch {
 		case i < s.cfg.active:
-			canvas.DrawRoundRect(circle, cs.Accent, stepsRadius)
+			canvas.DrawRoundRect(circle, cs.Accent, stepsR)
 			canvas.DrawText("✓", circle, stepsFont, cs.AccentText, true, widget.TextAlignCenter)
 			labelColor = cs.Text
 		case i == s.cfg.active:
-			canvas.DrawRoundRect(circle, cs.Accent, stepsRadius)
+			canvas.DrawRoundRect(circle, cs.Accent, stepsR)
 			canvas.DrawText(strconv.Itoa(i+1), circle, stepsFont, cs.AccentText, true, widget.TextAlignCenter)
 			labelColor = cs.Text
 			bold = true
 		default:
-			canvas.StrokeRoundRect(circle, cs.Divider, stepsRadius, 2)
+			canvas.StrokeRoundRect(circle, cs.Divider, stepsR, 2)
 			canvas.DrawText(strconv.Itoa(i+1), circle, stepsFont, cs.TextSecondary, false, widget.TextAlignCenter)
 			labelColor = cs.TextSecondary
 		}
-		label = item
 		textRect := geometry.NewRect(
-			b.Min.X+stepW*float32(i), cy+stepsRadius+6,
-			stepW, b.Max.Y-(cy+stepsRadius+6),
+			b.Min.X+stepW*float32(i), cy+stepsR+6,
+			stepW, b.Max.Y-(cy+stepsR+6),
 		)
+		label = truncateLabel(canvas, item, textRect.Width(), stepsFont, bold)
 		canvas.DrawText(label, textRect, stepsFont, labelColor, bold, widget.TextAlignCenter)
 	}
+}
+
+// truncateLabel shortens s to fit within maxW, appending an ellipsis when it
+// does not, so a long step label never overflows its share of a narrow width.
+func truncateLabel(canvas widget.Canvas, s string, maxW, fontSize float32, bold bool) string {
+	maxW = maxW - 2 // 1px breathing room each side so the last glyph is not clipped
+	if maxW <= 0 {
+		return ""
+	}
+	if canvas.MeasureText(s, fontSize, bold) <= maxW {
+		return s
+	}
+	const ellipsis = "…"
+	ew := canvas.MeasureText(ellipsis, fontSize, bold)
+	runes := []rune(s)
+	fit := runes[:0]
+	w := float32(0)
+	for _, r := range runes {
+		rw := canvas.MeasureText(string(r), fontSize, bold)
+		if w+rw+ew > maxW {
+			break
+		}
+		w += rw
+		fit = append(fit, r)
+	}
+	if len(fit) == 0 {
+		return ellipsis
+	}
+	return string(fit) + ellipsis
 }
 
 func (s *stepsWidget) Event(widget.Context, event.Event) bool { return false }

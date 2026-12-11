@@ -1,8 +1,6 @@
 package component
 
 import (
-	"time"
-
 	"github.com/gogpu/ui/a11y"
 	"github.com/gogpu/ui/animation"
 	"github.com/gogpu/ui/event"
@@ -21,9 +19,6 @@ const (
 	switchThumbInset  float32 = 2
 	switchLabelGap    float32 = 9
 )
-
-// switchDuration is how long the knob takes to slide across the track.
-const switchDuration = 140 * time.Millisecond
 
 // switchConfig holds the resolved options for a [Switch].
 type switchConfig struct {
@@ -65,7 +60,7 @@ func SwitchDisabled(v bool) SwitchOption {
 
 // Switch renders a sliding on/off toggle, styled like a settings panel
 // switches: a pill track that fills with the accent colour when on, and a
-// knob that slides across it over ~140ms.
+// knob that slides across it over [tasteful.MotionFast].
 //
 //	switch := component.Switch(theme,
 //		component.SwitchLabel("Dark mode"),
@@ -76,10 +71,11 @@ func SwitchDisabled(v bool) SwitchOption {
 // The switch is focusable and responds to the pointer as well as Enter and
 // Space, and exposes itself to assistive technology as a switch.
 func Switch(theme *tasteful.Theme, opts ...SwitchOption) widget.Widget {
-	cfg := switchConfig{fontSize: 13}
+	cfg := switchConfig{fontSize: tasteful.SizeBody}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
+	cfg.fontSize = theme.FontSize(cfg.fontSize)
 
 	s := &switchWidget{theme: theme, cfg: cfg}
 	if cfg.on {
@@ -131,8 +127,8 @@ func (s *switchWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	top := b.Min.Y + (b.Height()-switchTrackHeight)/2
 	track := geometry.NewRect(b.Min.X, top, switchTrackWidth, switchTrackHeight)
 
-	// Ease the slide visually while the state machine advances linearly.
-	t := s.pos * s.pos * (3 - 2*s.pos)
+	// Ease the slide visually with the theme's shared standard curve.
+	t := motionOf(s.theme).Standard(s.pos)
 
 	trackColor := animation.LerpColor(cs.SwitchOff, cs.Accent, t)
 	thumbColor := animation.LerpColor(cs.SwitchThumb, cs.AccentText, t)
@@ -179,12 +175,16 @@ func (s *switchWidget) advance(ctx widget.Context) {
 	if s.pos == target {
 		return
 	}
+	if reducedMotion(s.theme) {
+		s.pos = target
+		return
+	}
 
 	dt := float32(ctx.DeltaTime().Seconds())
 	if dt <= 0 {
 		dt = 1.0 / 60.0
 	}
-	step := dt / float32(switchDuration.Seconds())
+	step := dt / float32(motionOf(s.theme).Fast.Seconds())
 	if s.cfg.on {
 		s.pos += step
 		if s.pos > 1 {

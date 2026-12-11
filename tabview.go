@@ -26,13 +26,18 @@ func (p TabViewPainter) resolveColors() tabview.TabColorScheme {
 		SelectedText:    c.Accent,
 		UnselectedText:  c.TextSecondary,
 		Indicator:       c.Accent,
-		HoverBackground: c.Text.WithAlpha(0.04),
+		HoverBackground: c.Text.WithAlpha(OpacityRowHover),
 		CloseButton:     c.TextSecondary,
-		FocusRing:       c.Accent.WithAlpha(0.7),
+		FocusRing:       c.Accent.WithAlpha(OpacityFocusRing),
 	}
 }
 
 // PaintTabBar renders the tab bar.
+//
+// The selected tab is signalled by the accent underline and accent text only —
+// it keeps the same (transparent) background as an unselected tab, so the tab
+// bar reads with a single accent emphasis instead of a filled pill plus an
+// underline.
 func (p TabViewPainter) PaintTabBar(canvas widget.Canvas, ps tabview.PaintState) {
 	if ps.Bounds.IsEmpty() {
 		return
@@ -62,7 +67,7 @@ func (p TabViewPainter) PaintTabBar(canvas widget.Canvas, ps tabview.PaintState)
 	}
 
 	if ps.Focused {
-		canvas.StrokeRect(ps.Bounds, colors.FocusRing, tabViewFocusRingStroke)
+		canvas.StrokeRect(ps.Bounds, colors.FocusRing, FocusRingWidth)
 	}
 }
 
@@ -80,7 +85,7 @@ func paintTastefulTab(canvas widget.Canvas, ts *tabview.TabState, colors tabview
 		fg = colors.SelectedText
 	}
 	if ts.Disabled {
-		fg = colors.UnselectedText.WithAlpha(0.38)
+		fg = colors.UnselectedText.WithAlpha(OpacityDisabledFg)
 	}
 
 	textBounds := ts.Bounds
@@ -104,11 +109,10 @@ func paintTastefulTab(canvas widget.Canvas, ts *tabview.TabState, colors tabview
 
 // Tasteful tabview constants.
 const (
-	tabViewFontSize           float32 = 14
+	tabViewFontSize           float32 = SizeTitle
 	tabViewIndicatorHeight    float32 = 2
 	tabViewCloseButtonSize    float32 = 16
-	tabViewCloseButtonPadding float32 = 4
-	tabViewFocusRingStroke    float32 = 2
+	tabViewCloseButtonPadding float32 = SpaceXS
 )
 
 // defaultTabView colors (fallback when Theme is nil).
@@ -119,7 +123,7 @@ var defaultTabViewColors = tabview.TabColorScheme{
 	Indicator:       widget.Hex(0x6965DB),
 	HoverBackground: widget.RGBA(0, 0, 0, 0.04),
 	CloseButton:     widget.Hex(0x5C5C5C),
-	FocusRing:       widget.Hex(0x6965DB).WithAlpha(0.7),
+	FocusRing:       widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 }
 
 // Compile-time check.

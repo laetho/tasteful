@@ -24,8 +24,8 @@ func (p ProgressBarPainter) resolveColors() progressbar.ProgressBarColorScheme {
 		Bar:           c.Accent,
 		Track:         c.InputBorder,
 		Label:         c.AccentText,
-		DisabledBar:   c.Text.WithAlpha(0.38),
-		DisabledTrack: c.Text.WithAlpha(0.12),
+		DisabledBar:   c.Text.WithAlpha(OpacityDisabledFg),
+		DisabledTrack: c.Text.WithAlpha(OpacityDisabledBg),
 	}
 }
 
@@ -89,7 +89,7 @@ var defaultProgressBarColors = progressbar.ProgressBarColorScheme{
 }
 
 // progressBarFontSize is the label font size.
-const progressBarFontSize float32 = 12
+const progressBarFontSize float32 = SizeSecondary
 
 // Compile-time check.
 var _ progressbar.Painter = ProgressBarPainter{}

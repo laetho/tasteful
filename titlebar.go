@@ -87,10 +87,10 @@ func titleBarControlBackground(control titlebar.ControlType, state titlebar.Cont
 		return widget.ColorTransparent
 	}
 	if state.Pressed {
-		return p.controlFg().WithAlpha(0.06)
+		return p.controlFg().WithAlpha(OpacitySubtle)
 	}
 	if state.Hovered {
-		return p.controlFg().WithAlpha(0.10)
+		return p.controlFg().WithAlpha(titleBarHoverAlpha)
 	}
 	return widget.ColorTransparent
 }
@@ -103,7 +103,10 @@ func titleBarControlIconBounds(bounds geometry.Rect, iconSize float32) geometry.
 }
 
 // Tasteful titlebar constants.
-const titleBarControlIconSize float32 = 16
+const (
+	titleBarControlIconSize float32 = 16
+	titleBarHoverAlpha      float32 = 0.10 // strong hover tint on window controls
+)
 
 // defaultTitleBar colors (fallback when Theme is nil).
 var (

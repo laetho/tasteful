@@ -1,10 +1,14 @@
 package component
 
 import (
+	"sync"
+
+	"github.com/gogpu/gg"
 	"github.com/gogpu/ui/a11y"
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/primitives"
+	"github.com/gogpu/ui/render"
 	"github.com/gogpu/ui/widget"
 
 	"github.com/laetho/tasteful"
@@ -84,11 +88,15 @@ func Segmented(theme *tasteful.Theme, opts ...SegmentedOption) widget.Widget {
 	if cfg.selected < 0 || cfg.selected >= len(cfg.items) {
 		cfg.selected = 0
 	}
+	cfg.fontSize = theme.FontSize(cfg.fontSize)
 
 	s := &segmentedWidget{theme: theme, cfg: cfg}
 	s.labels = make([]*primitives.TextWidget, len(cfg.items))
+	s.labelTexts = make([]string, len(cfg.items))
 	for i, item := range cfg.items {
-		s.labels[i] = primitives.Text(item).FontSize(cfg.fontSize).Align(widget.TextAlignCenter)
+		s.labels[i] = primitives.TextFn(func() string { return s.labelTexts[i] }).
+			FontSize(cfg.fontSize).Align(widget.TextAlignCenter)
+		s.labelTexts[i] = item
 	}
 	s.anim = float32(cfg.selected)
 	return s
@@ -101,9 +109,11 @@ type segmentedWidget struct {
 	theme *tasteful.Theme
 	cfg   segmentedConfig
 
-	labels  []*primitives.TextWidget
-	widths  []float32
-	heights []float32
+	labels     []*primitives.TextWidget
+	labelTexts []string
+	widths     []float32
+	heights    []float32
+	padX       float32
 
 	// anim is the interpolated position of the selected pill, in segment
 	// index space.
@@ -112,27 +122,60 @@ type segmentedWidget struct {
 
 var _ a11y.Accessible = (*segmentedWidget)(nil)
 
-// Layout measures every label and returns the track size.
+// Layout measures every label and returns the track size. When the natural
+// width exceeds the available width, it tightens the per-item padding to the
+// minimum spacing token and then, if still too wide, gives every segment an
+// equal share of the width and truncates its label, so the control degrades
+// gracefully instead of clipping the last segment at the parent edge.
 func (s *segmentedWidget) Layout(ctx widget.Context, c geometry.Constraints) geometry.Size {
 	if len(s.cfg.items) == 0 {
 		return c.Constrain(geometry.Sz(0, 0))
 	}
 
+	s.labelTexts = make([]string, len(s.cfg.items))
+	copy(s.labelTexts, s.cfg.items)
 	s.widths = make([]float32, len(s.labels))
 	s.heights = make([]float32, len(s.labels))
-	total := float32(0)
 	tallest := float32(segmentedHeight - 2*segmentedInset)
 
-	for i, label := range s.labels {
-		size := label.Layout(ctx, geometry.Loose(geometry.Sz(c.MaxWidth, c.MaxHeight)))
-		s.widths[i] = size.Width + 2*segmentedItemPadX
-		s.heights[i] = size.Height
-		if size.Height > tallest {
-			tallest = size.Height
+	measurePass := func(pad float32) (total float32) {
+		for i, label := range s.labels {
+			// Measure the label unbounded so a single line is assumed; wrapping
+			// is handled below by truncation.
+			size := label.Layout(ctx, geometry.Loose(geometry.Sz(geometry.Infinity, c.MaxHeight)))
+			s.widths[i] = size.Width + 2*pad
+			s.heights[i] = size.Height
+			if size.Height > tallest {
+				tallest = size.Height
+			}
+			total += s.widths[i]
 		}
-		total += s.widths[i]
+		return total
 	}
 
+	padX := segmentedItemPadX
+	total := measurePass(padX)
+	avail := c.MaxWidth - 2*segmentedInset
+
+	if total > avail {
+		padX = tasteful.SpaceXS
+		total = measurePass(padX)
+	}
+	if total > avail {
+		equal := avail / float32(len(s.cfg.items))
+		if equal < 1 {
+			equal = 1
+		}
+		for i := range s.widths {
+			s.widths[i] = equal
+		}
+		for i := range s.labels {
+			s.labelTexts[i] = s.truncateLabel(s.labelTexts[i], equal-2*padX, s.cfg.fontSize)
+		}
+		total = avail
+	}
+
+	s.padX = padX
 	height := tallest + 2*segmentedInset
 	if height < segmentedHeight {
 		height = segmentedHeight
@@ -208,6 +251,9 @@ func (s *segmentedWidget) pillGeometry(left float32) (x, w float32) {
 	if t < 0 {
 		t = 0
 	}
+	// Ease the pill slide with the theme's standard (ease-in-out) curve instead
+	// of ramping linearly between segments.
+	t = motionOf(s.theme).Standard(t)
 
 	xFrom := left
 	for i := 0; i < from; i++ {
@@ -226,12 +272,16 @@ func (s *segmentedWidget) advance(ctx widget.Context) {
 	if s.anim == target {
 		return
 	}
+	if reducedMotion(s.theme) {
+		s.anim = target
+		return
+	}
 
 	dt := float32(ctx.DeltaTime().Seconds())
 	if dt <= 0 {
 		dt = 1.0 / 60.0
 	}
-	step := dt / float32(tasteful.MotionFast.Seconds())
+	step := dt / float32(motionOf(s.theme).Fast.Seconds())
 	if s.anim < target {
 		s.anim += step
 		if s.anim > target {
@@ -324,6 +374,82 @@ func (s *segmentedWidget) schedule(ctx widget.Context) {
 	} else {
 		ctx.InvalidateRect(s.Bounds())
 	}
+}
+
+// truncateLabel returns text that fits within maxW, appending an ellipsis when
+// the full label does not fit. Labels are measured with the real font so the
+// truncation agrees with what is drawn.
+func (s *segmentedWidget) truncateLabel(text string, maxW float32, size float32) string {
+	if maxW <= 0 {
+		return ""
+	}
+	measure := segMeasureText(size)
+	if measure(text) <= maxW {
+		return text
+	}
+	const ellipsis = "…"
+	ellW := measure(ellipsis)
+	// Reserve room for the ellipsis before truncating. When even the ellipsis
+	// cannot fit the slot, show it alone (clipped) instead of returning a bare
+	// glyph prefix that reads as an accidental mid-glyph cut with no indicator.
+	if ellW > maxW {
+		return ellipsis
+	}
+	n := segFitRunes(text, maxW-ellW, measure)
+	if n <= 0 {
+		return ellipsis
+	}
+	return string([]rune(text)[:n]) + ellipsis
+}
+
+// segMeasure is the reuseable measurement canvas for segmented labels.
+var segMeasure struct {
+	sync.Mutex
+	canvas widget.Canvas
+}
+
+func withSegMetrics(fn func(widget.Canvas)) {
+	segMeasure.Lock()
+	defer segMeasure.Unlock()
+	if segMeasure.canvas == nil {
+		segMeasure.canvas = render.NewCanvas(gg.NewContext(1, 1), 1, 1)
+	}
+	fn(segMeasure.canvas)
+}
+
+// segMeasureText returns a measure function for non-bold text at the given
+// size, backed by the same canvas the draw path uses.
+func segMeasureText(size float32) func(string) float32 {
+	var m widget.Canvas
+	withSegMetrics(func(c widget.Canvas) { m = c })
+	return func(s string) float32 { return m.MeasureText(s, size, false) }
+}
+
+// segFitRunes returns the largest prefix of s whose measured width fits within
+// width, using exponential search then binary search. It returns at least 1
+// rune so progress always advances.
+func segFitRunes(s string, width float32, measure func(string) float32) int {
+	runes := []rune(s)
+	if len(runes) == 0 {
+		return 0
+	}
+	lo, hi := 0, min(len(runes), 16)
+	for measure(string(runes[:hi])) <= width {
+		lo = hi
+		if hi == len(runes) {
+			return hi
+		}
+		hi = min(len(runes), hi*2)
+	}
+	for lo+1 < hi {
+		mid := (lo + hi) / 2
+		if measure(string(runes[:mid])) <= width {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return max(1, lo)
 }
 
 // AccessibilityRole reports the radio-group role.

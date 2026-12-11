@@ -66,7 +66,7 @@ tasks:
       - go run ./cmd/demo
 
   demo:images:
-    desc: Render the component showcase to PNGs in cmd/demo/out/.
+    desc: Render the showcase to PNGs in cmd/demo/out/ (windowed viewport + full grid + narrow variant, light and dark).
     cmds:
       - go run ./cmd/demo -images
 

@@ -157,8 +157,12 @@ func TestBreadcrumbsShape(t *testing.T) {
 		component.BreadcrumbItem{Label: "Current", Current: true},
 	)
 
-	// Three items plus a chevron separator before each item after the first.
-	if got := len(bar.Children()); got != 5 {
+	// The parts are carried by a single Flow child. Three items plus a
+	// chevron separator before each item after the first.
+	if got := len(bar.Children()); got != 1 {
+		t.Fatalf("breadcrumb container children = %d, want 1 (the flow)", got)
+	}
+	if got := len(bar.Children()[0].Children()); got != 5 {
 		t.Fatalf("breadcrumb parts = %d, want 5", got)
 	}
 }

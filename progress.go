@@ -26,10 +26,10 @@ func (p ProgressPainter) resolveColors() progress.ProgressColorScheme {
 	c := p.Theme.Colors
 	return progress.ProgressColorScheme{
 		Indicator:         c.Accent,
-		Track:             c.Text.WithAlpha(0.40),
+		Track:             c.Text.WithAlpha(progressTrackAlpha),
 		Label:             c.Text,
-		DisabledIndicator: c.Text.WithAlpha(0.38),
-		DisabledTrack:     c.Text.WithAlpha(0.12),
+		DisabledIndicator: c.Text.WithAlpha(OpacityDisabledFg),
+		DisabledTrack:     c.Text.WithAlpha(OpacityDisabledBg),
 	}
 }
 
@@ -133,8 +133,11 @@ var defaultProgressColors = progress.ProgressColorScheme{
 	DisabledTrack:     widget.RGBA(0.106, 0.106, 0.122, 0.12),
 }
 
-// progressFontSize is the label font size.
-const progressFontSize float32 = 10
+// progressFontSize is the label font size and progressTrackAlpha the track tint.
+const (
+	progressFontSize   float32 = SizeEyebrow
+	progressTrackAlpha float32 = 0.40 // progress track tint
+)
 
 // Compile-time check.
 var _ progress.Painter = ProgressPainter{}

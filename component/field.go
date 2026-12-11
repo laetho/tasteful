@@ -56,10 +56,10 @@ func Field(theme *tasteful.Theme, opts ...FieldOption) *primitives.BoxWidget {
 	children := make([]widget.Widget, 0, 3)
 	if cfg.label != "" {
 		labelParts := []widget.Widget{
-			primitives.Text(cfg.label).FontSize(tasteful.SizeSecondary).Bold().Color(cs.Text),
+			primitives.Text(cfg.label).FontSize(theme.FontSize(tasteful.SizeSecondary)).Bold().Color(cs.Text),
 		}
 		if cfg.required {
-			labelParts = append(labelParts, primitives.Text("*").FontSize(tasteful.SizeSecondary).Color(cs.Danger))
+			labelParts = append(labelParts, primitives.Text("*").FontSize(theme.FontSize(tasteful.SizeSecondary)).Color(cs.Danger))
 		}
 		children = append(children, primitives.HBox(labelParts...).Gap(2))
 	}
@@ -68,9 +68,11 @@ func Field(theme *tasteful.Theme, opts ...FieldOption) *primitives.BoxWidget {
 	}
 	switch {
 	case cfg.errText != "":
-		children = append(children, primitives.Text(cfg.errText).FontSize(tasteful.SizeHint).Color(cs.Danger))
+		// Helper text wraps so a long message stays inside the field at narrow
+		// widths instead of clipping (primitives.Text never wraps).
+		children = append(children, richWrappedText(theme, cfg.errText, tasteful.SizeHint, cs.Danger, false))
 	case cfg.hint != "":
-		children = append(children, primitives.Text(cfg.hint).FontSize(tasteful.SizeHint).Color(cs.TextSecondary))
+		children = append(children, richWrappedText(theme, cfg.hint, tasteful.SizeHint, cs.TextSecondary, false))
 	}
 
 	return primitives.Box(children...).Gap(6).CrossAlign(primitives.CrossAxisStart)

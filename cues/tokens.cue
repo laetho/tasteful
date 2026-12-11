@@ -105,9 +105,9 @@ Tokens: {
 		}
 		inputBorder: #Color & {
 			name:        "inputBorder"
-			light:       "#0000002E"
-			dark:        "#FFFFFF2E"
-			description: "Border color of text inputs."
+			light:       "#00000080"
+			dark:        "#FFFFFF80"
+			description: "Border color of text inputs. Tuned to ≥3:1 against the input surface (WCAG 1.4.11)."
 		}
 		controlBg: #Color & {
 			name:        "controlBg"
@@ -124,8 +124,8 @@ Tokens: {
 		divider: #Color & {
 			name:        "divider"
 			light:       "#00000021"
-			dark:        "#3D3C48"
-			description: "Color of thin separators."
+			dark:        "#55545F"
+			description: "Color of thin separators. Tuned to ≥1.5:1 against the dark Surface so rules read on cards."
 		}
 		switchOff: #Color & {
 			name:        "switchOff"
@@ -191,13 +191,13 @@ Tokens: {
 
 	radii: {
 		none: #Token & {name: "none", light: "0", dark: "0", description: "Sharp corners."}
-		xs:   #Token & {name: "xs", light: "4", dark: "4", description: "Chips, small controls."}
+		xs:   #Token & {name: "xs", light: "4", dark: "4", description: "Small controls, close buttons."}
 		s:    #Token & {name: "s", light: "6", dark: "6", description: "Buttons, inputs."}
 		m:    #Token & {name: "m", light: "8", dark: "8", description: "Cards, list rows."}
 		l:    #Token & {name: "l", light: "12", dark: "12", description: "Modals, dialogs."}
 		xl:   #Token & {name: "xl", light: "16", dark: "16", description: "Sheets."}
 		xxl:  #Token & {name: "xxl", light: "24", dark: "24", description: "Floating surfaces."}
-		full: #Token & {name: "full", light: "9999", dark: "9999", description: "Pills, circles."}
+		full: #Token & {name: "full", light: "9999", dark: "9999", description: "Pills, circles; chips, tags and badges."}
 	}
 
 	typography: {
@@ -207,7 +207,10 @@ Tokens: {
 			eyebrow:    #Size & {name: "eyebrow", value: 10, description: "Uppercase section label."}
 			hint:       #Size & {name: "hint", value: 11, description: "Helper and hint text."}
 			secondary:  #Size & {name: "secondary", value: 12, description: "Secondary body text."}
-			panelTitle: #Size & {name: "panelTitle", value: 16, description: "Side-panel and dialog titles."}
+			body:       #Size & {name: "body", value: 13, description: "Base body text."}
+			title:      #Size & {name: "title", value: 14, description: "Card and section titles."}
+			panelTitle: #Size & {name: "panelTitle", value: 16, description: "Side-panel titles (and the button large step)."}
+			dialogTitle: #Size & {name: "dialogTitle", value: 18, description: "Modal dialogue titles."}
 			heading:    #Size & {name: "heading", value: 20, description: "Page-level headings."}
 		}
 		eyebrowTracking: 0.4
@@ -216,17 +219,62 @@ Tokens: {
 
 	motion: {
 		fast:   #Duration & {name: "fast", value: "120ms", description: "Colour, opacity and border transitions; sliding switch knob."}
-		medium: #Duration & {name: "medium", value: "150ms", description: "Rotation and reveal transitions, such as a chevron."}
+		medium: #Duration & {name: "medium", value: "150ms", description: "Rotation, reveal and panel-size transitions, such as a chevron or a collapsing sidebar."}
+		loop:   #Duration & {name: "loop", value: "900ms", description: "Period of continuous, repeating indicators: a spinner's dot cycle and a busy status dot's pulse."}
 	}
 
 	spacing: {
 		xxs: #Token & {name: "xxs", light: "2", dark: "2"}
 		xs:  #Token & {name: "xs", light: "4", dark: "4"}
+		xsm: #Token & {name: "xsm", light: "6", dark: "6", description: "Between xs and s, as sm sits between s and m."}
 		s:   #Token & {name: "s", light: "8", dark: "8"}
+		sm:  #Token & {name: "sm", light: "12", dark: "12"}
 		m:   #Token & {name: "m", light: "16", dark: "16"}
 		l:   #Token & {name: "l", light: "24", dark: "24"}
 		xl:  #Token & {name: "xl", light: "32", dark: "32"}
 		xxl: #Token & {name: "xxl", light: "48", dark: "48"}
 		xxxl: #Token & {name: "xxxl", light: "64", dark: "64"}
+	}
+
+	control: {
+		height: #Token & {
+			name:        "height"
+			light:       "32"
+			dark:        "32"
+			description: "Standard control height: buttons and inputs."
+		}
+	}
+
+	// Focus-ring tokens shared by every interactive control. Painters draw
+	// their keyboard ring with the same width and outward offset, so it reads
+	// consistently across components.
+	focus: {
+		ringWidth:  2
+		ringOffset: 2
+	}
+
+	// Interaction-state opacity tokens, applied on top of a base color with
+	// widget.Color.WithAlpha. Every component shares one set of state layers.
+	opacity: {
+		hover:       0.08
+		selected:    0.12
+		pressed:     0.16
+		disabledBg:  0.12
+		disabledFg:  0.38
+		focusRing:   0.70
+		rowHover:    0.04
+		subtle:      0.06
+		divider:     0.12
+	}
+
+	// Elevation drop-shadow specs for floating surfaces. The app-wide shadow
+	// stack lives in the theme (theme.DefaultShadowsLight/Dark); overlay is the
+	// shadow that popovers and menus draw directly.
+	elevation: {
+		overlay: {
+			offsetX: 1
+			offsetY: 2
+			blur:    4
+		}
 	}
 }

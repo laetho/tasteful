@@ -55,8 +55,8 @@ func (p SliderPainter) PaintSlider(canvas widget.Canvas, ps slider.PaintState) {
 func (p SliderPainter) paintHorizontal(canvas widget.Canvas, ps slider.PaintState, colors slider.SliderColorScheme) {
 	bounds := ps.Bounds
 	trackY := bounds.Min.Y + bounds.Height()/2
-	trackLeft := bounds.Min.X + sliderThumbRadius
-	trackRight := bounds.Max.X - sliderThumbRadius
+	trackLeft := bounds.Min.X + sliderThumbR
+	trackRight := bounds.Max.X - sliderThumbR
 	trackWidth := trackRight - trackLeft
 	if trackWidth <= 0 {
 		return
@@ -82,8 +82,8 @@ func (p SliderPainter) paintHorizontal(canvas widget.Canvas, ps slider.PaintStat
 func (p SliderPainter) paintVertical(canvas widget.Canvas, ps slider.PaintState, colors slider.SliderColorScheme) {
 	bounds := ps.Bounds
 	trackX := bounds.Min.X + bounds.Width()/2
-	trackTop := bounds.Min.Y + sliderThumbRadius
-	trackBottom := bounds.Max.Y - sliderThumbRadius
+	trackTop := bounds.Min.Y + sliderThumbR
+	trackBottom := bounds.Max.Y - sliderThumbR
 	trackLen := trackBottom - trackTop
 	if trackLen <= 0 {
 		return
@@ -109,11 +109,11 @@ func (p SliderPainter) paintThumb(canvas widget.Canvas, ps slider.PaintState, co
 	thumbColor := sliderThumbColor(ps, colors)
 	borderColor := sliderThumbBorder(ps, colors)
 
-	canvas.DrawCircle(center, sliderThumbRadius, thumbColor)
-	canvas.StrokeCircle(center, sliderThumbRadius, borderColor, sliderThumbBorderWidth)
+	canvas.DrawCircle(center, sliderThumbR, thumbColor)
+	canvas.StrokeCircle(center, sliderThumbR, borderColor, sliderThumbBorderWidth)
 
 	if ps.Focused && !ps.Disabled {
-		canvas.StrokeCircle(center, sliderThumbRadius+sliderFocusRingOffset, colors.FocusRing, sliderFocusRingStrokeWidth)
+		canvas.StrokeCircle(center, sliderThumbR+sliderFocusRingOffset, colors.FocusRing, sliderFocusRingStrokeWidth)
 	}
 }
 
@@ -179,7 +179,7 @@ func applySliderState(base widget.Color, hovered, pressed bool) widget.Color {
 // Tasteful slider constants.
 const (
 	sliderTrackHeight      float32 = 4
-	sliderThumbRadius      float32 = 10
+	sliderThumbR           float32 = 10 // thumb circle radius (geometry, not a corner radius)
 	sliderThumbBorderWidth float32 = 2
 
 	sliderFocusRingOffset      float32 = 2
@@ -205,7 +205,7 @@ var defaultSliderColors = slider.SliderColorScheme{
 }
 
 // SliderThumbRadius returns the thumb circle radius.
-func (SliderPainter) SliderThumbRadius() float32 { return sliderThumbRadius }
+func (SliderPainter) SliderThumbRadius() float32 { return sliderThumbR }
 
 // SliderTrackHeight returns the track bar height.
 func (SliderPainter) SliderTrackHeight() float32 { return sliderTrackHeight }

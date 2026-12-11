@@ -22,9 +22,9 @@ func (p ListViewPainter) resolveColors() listview.ListColorScheme {
 	c := p.Theme.Colors
 	return listview.ListColorScheme{
 		DividerColor:      c.Divider,
-		SelectionColor:    c.Accent.WithAlpha(0.12),
-		HoverColor:        c.Text.WithAlpha(0.04),
-		FocusColor:        c.Accent.WithAlpha(0.7),
+		SelectionColor:    c.Accent.WithAlpha(OpacitySelected),
+		HoverColor:        c.Text.WithAlpha(OpacityRowHover),
+		FocusColor:        c.Accent.WithAlpha(OpacityFocusRing),
 		EmptyTextColor:    c.TextSecondary,
 		ItemBackground:    c.Surface,
 		ItemBackgroundAlt: c.SurfaceVariant,
@@ -76,7 +76,7 @@ func (p ListViewPainter) PaintSelection(canvas widget.Canvas, ips listview.ItemP
 	}
 	canvas.DrawRect(ips.Bounds, colors.SelectionColor)
 	if ips.Focused && !ips.Disabled {
-		canvas.StrokeRect(ips.Bounds, colors.FocusColor, listViewFocusBorderWidth)
+		canvas.StrokeRect(ips.Bounds, colors.FocusColor, FocusRingWidth)
 	}
 }
 
@@ -90,8 +90,7 @@ func (p ListViewPainter) emptyTextColor() widget.Color {
 // Tasteful listview constants.
 const (
 	listViewDividerHeight      float32 = 1
-	listViewFocusBorderWidth   float32 = 2
-	listViewEmptyStateFontSize float32 = 14
+	listViewEmptyStateFontSize float32 = SizeTitle
 	listViewEmptyStateText             = "No items"
 )
 
@@ -99,9 +98,9 @@ const (
 var (
 	defaultListViewColors = listview.ListColorScheme{
 		DividerColor:      widget.RGBA(0, 0, 0, 0.12),
-		SelectionColor:    widget.Hex(0x6965DB).WithAlpha(0.12),
+		SelectionColor:    widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
 		HoverColor:        widget.RGBA(0, 0, 0, 0.04),
-		FocusColor:        widget.Hex(0x6965DB).WithAlpha(0.7),
+		FocusColor:        widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 		EmptyTextColor:    widget.Hex(0x5C5C5C),
 		ItemBackground:    widget.Hex(0xFFFFFF),
 		ItemBackgroundAlt: widget.Hex(0xF5F5F7),

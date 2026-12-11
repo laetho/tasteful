@@ -107,9 +107,11 @@ func Card(theme *tasteful.Theme, opts ...CardOption) *primitives.BoxWidget {
 		parts = append(parts, cfg.header)
 	}
 	if cfg.title != "" {
-		parts = append(parts, primitives.Text(cfg.title).FontSize(14).Bold().Color(cs.Text))
+		parts = append(parts, primitives.Text(cfg.title).FontSize(theme.FontSize(tasteful.SizeTitle)).Bold().Color(cs.Text))
 	}
-	parts = append(parts, cfg.body...)
+	for _, w := range cfg.body {
+		parts = append(parts, wrapBodyText(theme, w))
+	}
 
 	if len(cfg.actions) > 0 {
 		row := make([]widget.Widget, 0, len(cfg.actions)+1)
@@ -127,7 +129,7 @@ func Card(theme *tasteful.Theme, opts ...CardOption) *primitives.BoxWidget {
 		Padding(cfg.padding).
 		Gap(cfg.gap).
 		Background(bg).
-		Rounded(cardRadius())
+		Rounded(cardRadius(theme))
 	if cfg.border {
 		box = box.BorderStyle(1, cs.Divider)
 	}
@@ -135,4 +137,24 @@ func Card(theme *tasteful.Theme, opts ...CardOption) *primitives.BoxWidget {
 		box = box.ShadowLevel(cfg.shadow)
 	}
 	return box
+}
+
+// wrapBodyText converts a plain primitives text widget in a card body into a
+// [Paragraph] so it wraps at narrow widths instead of clipping, preserving the
+// widget's font size, weight and explicit colour. Non-text widgets pass through
+// unchanged.
+func wrapBodyText(theme *tasteful.Theme, w widget.Widget) widget.Widget {
+	tw, ok := w.(*primitives.TextWidget)
+	if !ok {
+		return w
+	}
+	style := tw.Style()
+	opts := []ParagraphOption{ParagraphSize(style.FontSize)}
+	if style.Bold {
+		opts = append(opts, ParagraphBold())
+	}
+	if style.Color != widget.ColorBlack {
+		opts = append(opts, ParagraphColor(style.Color))
+	}
+	return Paragraph(theme, tw.Content(), opts...)
 }

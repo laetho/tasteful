@@ -24,10 +24,10 @@ func (p DataTablePainter) resolveColors() datatable.TableColorScheme {
 		HeaderBackground: c.SurfaceVariant,
 		HeaderText:       c.Text,
 		RowBackground:    c.Surface,
-		RowAlternate:     c.SurfaceVariant.WithAlpha(0.5),
-		SelectionColor:   c.Accent.WithAlpha(0.12),
-		HoverColor:       c.Text.WithAlpha(0.04),
-		FocusColor:       c.Accent.WithAlpha(0.7),
+		RowAlternate:     c.SurfaceVariant.WithAlpha(dataTableRowAlternateAlpha),
+		SelectionColor:   c.Accent.WithAlpha(OpacitySelected),
+		HoverColor:       c.Text.WithAlpha(OpacityRowHover),
+		FocusColor:       c.Accent.WithAlpha(OpacityFocusRing),
 		CellText:         c.Text,
 		Divider:          c.Divider,
 		EmptyText:        c.TextSecondary,
@@ -90,7 +90,7 @@ func (p DataTablePainter) PaintRow(canvas widget.Canvas, rps datatable.RowPaintS
 		canvas.DrawRect(rps.Bounds, colors.HoverColor)
 	}
 	if rps.Focused && !rps.Disabled {
-		canvas.StrokeRect(rps.Bounds, colors.FocusColor, dataTableFocusBorderWidth)
+		canvas.StrokeRect(rps.Bounds, colors.FocusColor, FocusRingWidth)
 	}
 }
 
@@ -119,11 +119,11 @@ func (p DataTablePainter) PaintEmptyState(canvas widget.Canvas, bounds geometry.
 
 // Tasteful datatable constants.
 const (
-	dataTableCellPaddingH       float32 = 8
-	dataTableHeaderFontSize     float32 = 13
-	dataTableCellFontSize       float32 = 13
-	dataTableFocusBorderWidth   float32 = 2
-	dataTableEmptyStateFontSize float32 = 14
+	dataTableCellPaddingH       float32 = SpaceS
+	dataTableRowAlternateAlpha  float32 = 0.50 // zebra row-stripe tint
+	dataTableHeaderFontSize     float32 = SizeBody
+	dataTableCellFontSize       float32 = SizeBody
+	dataTableEmptyStateFontSize float32 = SizeTitle
 	dataTableEmptyStateText             = "No data"
 )
 
@@ -133,9 +133,9 @@ var defaultDataTableColors = datatable.TableColorScheme{
 	HeaderText:       widget.Hex(0x1B1B1F),
 	RowBackground:    widget.Hex(0xFFFFFF),
 	RowAlternate:     widget.RGBA(0.106, 0.106, 0.122, 0.02),
-	SelectionColor:   widget.Hex(0x6965DB).WithAlpha(0.12),
+	SelectionColor:   widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
 	HoverColor:       widget.RGBA(0, 0, 0, 0.04),
-	FocusColor:       widget.Hex(0x6965DB).WithAlpha(0.7),
+	FocusColor:       widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
 	CellText:         widget.Hex(0x1B1B1F),
 	Divider:          widget.RGBA(0, 0, 0, 0.12),
 	EmptyText:        widget.Hex(0x5C5C5C),
