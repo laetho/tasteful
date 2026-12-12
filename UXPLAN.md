@@ -34,6 +34,15 @@ the cause is not confirmed yet; reproduce before fixing.
       spacing tokens that existed only in `cues/tokens.cue`.
 - [x] CUE metadata, generated docs, smoke tests, unit tests (layout, drag,
       rebuild persistence, wrapping, a11y) and demo cards for all four.
+- [x] **PopupMenu** (`component/popupmenu.go`): a Tasteful-owned overlay menu
+      for the project-actions pattern (actions with icons/checks and shortcuts,
+      section headers, separators). `tasteful.Dropdown` still wraps the gogpu/ui
+      core dropdown — whose menuWidget discards `MouseLeave` (a hover highlight
+      sticks after the pointer leaves) and highlights disabled items — so
+      `PopupMenu` is the fixed menu: hover only highlights enabled actions and
+      clears on leave, disabled items and headers never highlight, and
+      Up/Down skip non-actions (with wrap). Open/highlight state is owned by
+      the overlay, so it survives widget-tree rebuilds.
 
 ## Tokens
 

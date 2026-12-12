@@ -360,6 +360,7 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 				},
 			)),
 		),
+		row(card(theme, "Popup Menu", popupMenuCard(theme))),
 		row(
 			card(theme, "Popover", primitives.Box(
 				primitives.HBox(component.Popover(theme,
@@ -860,6 +861,87 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 				},
 			)).Height(120).CrossAlign(primitives.CrossAxisStart)),
 		),
+		row(
+			card(theme, "Pressable", primitives.Box(
+				component.Pressable(theme,
+					primitives.Box(
+						primitives.Text("Pressable tile").FontSize(13).Color(c.Text),
+						primitives.Text("Focus via Tab, activate with click, Enter or Space.").FontSize(11).Color(c.TextSecondary),
+					).Gap(4).Padding(8),
+					component.PressableOnClick(func() {}),
+				),
+				component.Pressable(theme,
+					primitives.Box(primitives.Text("Selected row").FontSize(13).Color(c.Text)).Padding(8),
+					component.PressableSelected(true),
+					component.PressableOnClick(func() {}),
+				),
+				component.Pressable(theme,
+					primitives.Box(primitives.Text("Disabled").FontSize(13).Color(c.TextSecondary)).Padding(8),
+					component.PressableDisabled(true),
+				),
+			).Gap(10).CrossAlign(primitives.CrossAxisStart)),
+			card(theme, "ListRow", primitives.Box(
+				component.ListRow(theme,
+					component.ListRowTitle("Design review"),
+					component.ListRowSubtitle("project: tasteful"),
+					component.ListRowOnClick(func() {}),
+				),
+				component.ListRow(theme,
+					component.ListRowTitle("Migration"),
+					component.ListRowSubtitle("project: core"),
+					component.ListRowTrailing(primitives.Text("2d").FontSize(11).Color(c.TextSecondary)),
+					component.ListRowSelected(true),
+					component.ListRowOnClick(func() {}),
+				),
+				component.ListRow(theme,
+					component.ListRowTitle("A very long title that truncates with an ellipsis when it exceeds the row"),
+					component.ListRowSubtitle("A long subtitle that truncates too"),
+				),
+			).Gap(4).CrossAlign(primitives.CrossAxisStart)),
+		),
+		row(
+			card(theme, "Card · clickable", component.Pressable(theme,
+				component.Card(theme,
+					component.CardTitle("Run #482"),
+					component.CardBody(
+						primitives.Text("A card that is a button: focus it and press Enter.").FontSize(12).Color(c.TextSecondary),
+					),
+				),
+				component.PressableOverlay(),
+				component.PressableOnClick(func() {}),
+			)),
+			card(theme, "Status · interactive", primitives.Box(
+				component.StatusDot(theme,
+					component.StatusDotVariant(component.StatusOK),
+					component.StatusDotLabel("Connected · click to reconnect"),
+					component.StatusDotOnClick(func() {}),
+				),
+				component.StatusDot(theme,
+					component.StatusDotVariant(component.StatusBusy),
+					component.StatusDotLabel("Syncing · click to pause"),
+					component.StatusDotTooltip("Downloading 3 of 12 items"),
+					component.StatusDotOnClick(func() {}),
+				),
+			).Gap(10).CrossAlign(primitives.CrossAxisStart)),
+		),
+		row(
+			card(theme, "Field · quiet", primitives.Box(
+				component.Field(theme,
+					component.FieldLabel("Workspace"),
+					component.FieldLabelQuiet(),
+					component.FieldControl(component.TextField(theme,
+						textfield.Placeholder("team"),
+					)),
+					component.FieldHint("Lowercase, no spaces."),
+				),
+				component.Field(theme,
+					component.FieldLabel("Email"),
+					component.FieldLabelQuiet(),
+					component.FieldControl(component.TextField(theme)),
+					component.FieldError("Enter a valid address."),
+				),
+			).Gap(14).CrossAlign(primitives.CrossAxisStart)),
+		),
 	).
 		Padding(contentPadding).
 		Gap(16).
@@ -969,6 +1051,39 @@ func staticOverlay(theme *tasteful.Theme, label, body string) widget.Widget {
 			Background(c.SurfaceVariant).
 			BorderStyle(1, c.InputBorder),
 	).Gap(4).CrossAlign(primitives.CrossAxisStart)
+}
+
+// popupMenuCard renders the PopupMenu in its opened state. The menu is an
+// overlay anchored to a trigger (the project-actions pattern from dramallama),
+// which the offscreen renderer cannot host (no OverlayManager), so the showcase
+// draws the widget statically below a trigger label with the first action
+// highlighted — exactly as it appears when opened.
+func popupMenuCard(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	menu := component.PopupMenu(theme, []component.MenuItem{
+		component.ActionItem("New chat in project", nil),
+		component.ActionItem("Add folder…", nil),
+		component.HeaderItem("Scope"),
+		component.CheckItem("Whole project", true, nil),
+		func() component.MenuItem {
+			it := component.ActionItem("Read-only folder", nil)
+			it.Disabled = true
+			return it
+		}(),
+		component.SeparatorItem(),
+		func() component.MenuItem {
+			it := component.ActionItem("Project memory", nil)
+			it.Shortcut = "Ctrl+M"
+			return it
+		}(),
+	}, component.PopupMenuHighlight(0))
+	return primitives.Box(
+		primitives.HBox(
+			primitives.Text("Project actions").FontSize(13).Color(c.Text),
+			primitives.Text("▾").FontSize(13).Color(c.Accent),
+		).Gap(6).CrossAlign(primitives.CrossAxisCenter),
+		menu,
+	).Gap(10).CrossAlign(primitives.CrossAxisStart)
 }
 
 // toolbarIcon returns the gogpu/ui built-in icon data for name, or an empty

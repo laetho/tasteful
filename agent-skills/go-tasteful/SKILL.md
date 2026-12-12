@@ -12,7 +12,7 @@ The Tasteful Component Design System for `gogpu/ui`: a violet accent, soft purpl
 - Module: `github.com/laetho/tasteful`
 - Theme: `github.com/laetho/tasteful` (root package)
 - Component package: `github.com/laetho/tasteful/component`
-- Components: 57
+- Components: 60
 
 ## Getting started
 
@@ -62,6 +62,7 @@ btn := component.Button(theme, button.TextOpt("Submit"), button.VariantOpt(butto
 | icon | `component.Icon(theme, opts...)` | [references/icon.md](references/icon.md) |
 | linechart | `component.Linechart(theme, opts...)` | [references/linechart.md](references/linechart.md) |
 | link | `component.Link(theme, opts...)` | [references/link.md](references/link.md) |
+| listrow | `component.Listrow(theme, opts...)` | [references/listrow.md](references/listrow.md) |
 | listview | `component.Listview(theme, opts...)` | [references/listview.md](references/listview.md) |
 | loadingrow | `component.Loadingrow(theme, opts...)` | [references/loadingrow.md](references/loadingrow.md) |
 | menubar | `component.Menubar(theme, opts...)` | [references/menubar.md](references/menubar.md) |
@@ -71,6 +72,8 @@ btn := component.Button(theme, button.TextOpt("Submit"), button.VariantOpt(butto
 | panelsplit | `component.Panelsplit(theme, opts...)` | [references/panelsplit.md](references/panelsplit.md) |
 | paragraph | `component.Paragraph(theme, opts...)` | [references/paragraph.md](references/paragraph.md) |
 | popover | `component.Popover(theme, opts...)` | [references/popover.md](references/popover.md) |
+| popupmenu | `component.Popupmenu(theme, opts...)` | [references/popupmenu.md](references/popupmenu.md) |
+| pressable | `component.Pressable(theme, opts...)` | [references/pressable.md](references/pressable.md) |
 | progress | `component.Progress(theme, opts...)` | [references/progress.md](references/progress.md) |
 | progressbar | `component.Progressbar(theme, opts...)` | [references/progressbar.md](references/progressbar.md) |
 | radio | `component.Radio(theme, opts...)` | [references/radio.md](references/radio.md) |

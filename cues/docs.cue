@@ -42,7 +42,7 @@ Docs: {
 		title:   "Card"
 		summary: "A bordered or tonal container that groups related content and actions."
 		sections: [
-			{heading: "Usage", body: "Compose a card from a title, body widgets, and an action row. Set `border` to false for a tonal card on a contrasting surface."},
+			{heading: "Usage", body: "Compose a card from a title, body widgets, and an action row. Set `border` to false for a tonal card on a contrasting surface. To make a card clickable, wrap it in a `Pressable` with `PressableOverlay` so the interaction fill draws over the opaque surface."},
 		]
 	}
 	checkbox: #DocBlock & {
@@ -133,7 +133,7 @@ Docs: {
 		title:   "Field"
 		summary: "A labelled form row that wraps any control with hint and error text."
 		sections: [
-			{heading: "Usage", body: "Wrap an input, set a hint for guidance, and set an error to surface validation. The error replaces the hint."},
+			{heading: "Usage", body: "Wrap an input, set a hint for guidance, and set an error to surface validation. The error replaces the hint. Use `labelQuiet` for an auxiliary label that should recede next to its neighbours."},
 		]
 	}
 	flow: #DocBlock & {
@@ -176,6 +176,13 @@ Docs: {
 		summary: "A virtualized vertical list built from an item count."
 		sections: [
 			{heading: "Usage", body: "Fix the row height so scrolling can position rows without measuring every item."},
+		]
+	}
+	listrow: #DocBlock & {
+		title:   "List Row"
+		summary: "A clickable two-line row with a title, muted subtitle, leading and trailing slots, and a quiet hover fill."
+		sections: [
+			{heading: "Usage", body: "Use it for sidebar navigation and selectable list items. It is keyboard-accessible: focus with Tab, activate with click, Enter or Space, and it reports itself to assistive tech as a button. Truncates long titles and subtitles with an ellipsis."},
 		]
 	}
 	loadingrow: #DocBlock & {
@@ -232,6 +239,21 @@ Docs: {
 		summary: "A floating surface anchored to a trigger widget."
 		sections: [
 			{heading: "Usage", body: "Use a popover for short, contextual content. Move long forms into a dialog."},
+		]
+	}
+	popupmenu: #DocBlock & {
+		title:   "Popup Menu"
+		summary: "A context menu reusing the project-actions pattern: actions with icons/checks and shortcuts, section headers, separators, and mouse, keyboard and assistive support."
+		sections: [
+			{heading: "Usage", body: "Open it anchored to a widget with `OpenAt`; it appears as an overlay below the anchor (flipping or clamping to stay in the window) and closes on select, Escape or an outside click. Hover only highlights enabled actions and clears on MouseLeave; disabled items and headers are never highlighted. Arrow keys (with wrap), Home/End, Enter/Space and Escape drive the keyboard; wheel scrolls an overflowing menu. Because the menu lives on the overlay stack, its open and highlight state survives widget-tree rebuilds."},
+			{heading: "Items", body: "Build `items` with `ActionItem` (or `IconItem`/`CheckItem`), `HeaderItem` and `SeparatorItem`. Set `.Shortcut` and `.Disabled` on the returned values. Menu roles are `menu` and `menuitem`/`menuitemcheckbox`."},
+		]
+	}
+	pressable: #DocBlock & {
+		title:   "Pressable"
+		summary: "A focusable, clickable container that adds button behaviour to any child widget."
+		sections: [
+			{heading: "Usage", body: "Wrap a non-text surface such as a Card with `PressableOverlay` so the hover/press fill draws over the opaque child. It is keyboard-accessible: focus with Tab, activate with click, Enter or Space, and it reports itself to assistive tech as a button by default."},
 		]
 	}
 	progress: #DocBlock & {
@@ -322,7 +344,7 @@ Docs: {
 		title:   "Status Dot"
 		summary: "A small coloured dot that reports sync or health state."
 		sections: [
-			{heading: "Usage", body: "Add a label so the state is readable without relying on colour. Busy dots pulse by default."},
+			{heading: "Usage", body: "Add a label so the state is readable without relying on colour. Busy dots pulse by default. Set `onClick` to make the dot a button (focusable, Enter/Space, role becomes button) and `tooltip` to show a hover label."},
 		]
 	}
 	steps: #DocBlock & {

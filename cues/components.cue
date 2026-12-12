@@ -134,6 +134,11 @@ Components: {
 				optional:    true
 				description: "Optional card heading."
 			}
+			header: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Custom heading widget, replacing the title."
+			}
 			body: #Prop & {
 				type:        "any"
 				optional:    true
@@ -148,6 +153,26 @@ Components: {
 				type:        "number"
 				optional:    true
 				description: "Inner padding in logical pixels (default 16)."
+			}
+			gap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Spacing between card sections (default 12)."
+			}
+			shadow: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Elevation shadow level (default 1; 0 for none)."
+			}
+			border: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Shows the one-pixel outline (default true)."
+			}
+			background: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Overrides the card surface colour."
 			}
 		}
 	}
@@ -444,6 +469,11 @@ Components: {
 				optional:    true
 				description: "Field label."
 			}
+			labelQuiet: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Renders the label in the secondary quiet style (regular weight, secondary colour)."
+			}
 			control: #Prop & {
 				type:        "any"
 				optional:    true
@@ -586,7 +616,7 @@ Components: {
 			}
 		}
 	}
-	listview: #Component & {
+		listview: #Component & {
 		name:    "listview"
 		tag:     "listview"
 		painter: "tasteful.ListViewPainter"
@@ -606,6 +636,74 @@ Components: {
 				type:        "number"
 				optional:    true
 				description: "Index of the selected row."
+			}
+		}
+	}
+	listrow: #Component & {
+		name:    "listrow"
+		tag:     "listrow"
+		painter: "component.ListRow (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			title: #Prop & {
+				type:        "string"
+				optional:    false
+				description: "Primary line text, rendered at the body size."
+			}
+			subtitle: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Optional muted secondary line."
+			}
+			leading: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Widget drawn at the start of the row."
+			}
+			trailing: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Widget drawn at the end of the row."
+			}
+			selected: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Draws the selected-row fill."
+			}
+			disabled: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Disables interaction and focus."
+			}
+			onClick: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Activation callback fired on click or Enter/Space."
+			}
+			role: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Accessibility role; defaults to button."
+			}
+			label: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Accessibility label; defaults to the title."
+			}
+			radius: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Corner radius; defaults to the theme's S step."
+			}
+			motion: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Shared motion state that lets the hover fill survive full widget-tree rebuilds."
+			}
+			key: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Stable key for the row's motion entry."
 			}
 		}
 	}
@@ -805,6 +903,118 @@ Components: {
 				type:        "any"
 				optional:    true
 				description: "Popover body."
+			}
+		}
+	}
+	popupmenu: #Component & {
+		name:    "popupmenu"
+		tag:     "menu"
+		painter: "component.PopupMenu (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			items: #Prop & {
+				type:        "any"
+				optional:    false
+				description: "Menu rows: action items (label, icon/check, shortcut, disabled), section headers, separators and select callbacks."
+			}
+			width: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Menu width in logical pixels (default 220)."
+			}
+			rowHeight: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Action row height in logical pixels (default 36)."
+			}
+			maxHeight: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Height cap; taller content scrolls (default derives from maxVisible)."
+			}
+			maxVisible: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Rows visible before scrolling (default 10)."
+			}
+			placement: #Prop & {
+				type:        "enum"
+				optional:    true
+				values:      ["Below", "Above", "Left", "Right"]
+				description: "Side of the anchor the menu opens on (default Below)."
+			}
+			gap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Distance between the anchor and the menu (default 2)."
+			}
+			onClose: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Callback invoked when the menu closes for any reason."
+			}
+			label: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Accessibility label for the menu (default Menu)."
+			}
+			highlight: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Row highlighted when drawn, for static/offscreen renders."
+			}
+		}
+	}
+	pressable: #Component & {
+		name:    "pressable"
+		tag:     "pressable"
+		painter: "component.Pressable (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			onClick: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Activation callback fired on click or Enter/Space."
+			}
+			selected: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Draws the selected-row fill."
+			}
+			disabled: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Disables interaction and focus."
+			}
+			role: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Accessibility role; defaults to button."
+			}
+			label: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Accessibility label; defaults to the child's label."
+			}
+			radius: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Corner radius; defaults to the theme's S step."
+			}
+			overlay: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Draws the hover/press fill over an opaque child such as a Card."
+			}
+			motion: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Shared motion state that lets the hover fill survive full widget-tree rebuilds."
+			}
+			key: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Stable key for the container's motion entry."
 			}
 		}
 	}
@@ -1117,6 +1327,16 @@ Components: {
 				type:        "boolean"
 				optional:    true
 				description: "Animates the dot; busy pulses by default."
+			}
+			onClick: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Makes the dot a button: focusable, Enter/Space activatable, role becomes button."
+			}
+			tooltip: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Hover label shown above the dot."
 			}
 		}
 	}

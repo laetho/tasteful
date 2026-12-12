@@ -95,6 +95,16 @@ func CardBackground(color widget.Color) CardOption {
 //			component.Button(theme, button.TextOpt("Deploy")),
 //		),
 //	)
+//
+// A Card is an opaque surface, so to make one clickable wrap it in a
+// [Pressable] with [PressableOverlay] to draw the hover/press fill over the
+// card:
+//
+//	component.Pressable(theme,
+//		component.Card(theme, component.CardTitle("Run"), component.CardBody(...)),
+//		component.PressableOverlay(),
+//		component.PressableOnClick(func() { run(id) }),
+//	)
 func Card(theme *tasteful.Theme, opts ...CardOption) *primitives.BoxWidget {
 	cs := colorsOf(theme)
 	cfg := cardConfig{padding: 16, gap: 12, shadow: 1, border: true}

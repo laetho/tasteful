@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gogpu/ui/a11y"
+	"github.com/gogpu/ui/core/popover"
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/primitives"
@@ -39,6 +40,8 @@ type statusDotConfig struct {
 	size    float32
 	label   string
 	pulse   *bool
+	onClick func()
+	tooltip string
 }
 
 // StatusDotOption configures a [StatusDot].
@@ -65,6 +68,21 @@ func StatusDotPulse(v bool) StatusDotOption {
 	return func(c *statusDotConfig) { c.pulse = &v }
 }
 
+// StatusDotOnClick makes the status dot a button: it becomes focusable,
+// activates with a left click or Enter/Space, and reports itself to assistive
+// tech as a button (the status semantics stay on the label and the Busy state).
+// A dot with no handler stays a plain indicator.
+func StatusDotOnClick(fn func()) StatusDotOption {
+	return func(c *statusDotConfig) { c.onClick = fn }
+}
+
+// StatusDotTooltip shows a small hover label above the dot (for example the
+// state's long-form name). It is shown as an overlay while the pointer is over
+// the indicator.
+func StatusDotTooltip(s string) StatusDotOption {
+	return func(c *statusDotConfig) { c.tooltip = s }
+}
+
 // StatusDot renders the small status indicator the design language uses next to sync
 // state: a 6px circle whose colour encodes the state, optionally followed by
 // a label. Busy dots pulse on the [tasteful.MotionLoop] cadence.
@@ -76,6 +94,8 @@ func StatusDot(theme *tasteful.Theme, opts ...StatusDotOption) widget.Widget {
 		opt(&cfg)
 	}
 	d := &statusDotWidget{theme: theme, cfg: cfg}
+	d.SetVisible(true)
+	d.SetEnabled(true)
 	if cfg.label != "" {
 		d.label = primitives.Text(cfg.label).FontSize(theme.FontSize(statusDotFont))
 	}
@@ -92,9 +112,15 @@ type statusDotWidget struct {
 
 	labelSize geometry.Size
 	started   time.Time
+	pressed   bool
+
+	tip     widget.Widget
+	tipOpen bool
 }
 
 var _ a11y.Accessible = (*statusDotWidget)(nil)
+
+var _ widget.Focusable = (*statusDotWidget)(nil)
 
 // pulses reports whether the dot animates.
 func (d *statusDotWidget) pulses() bool {
@@ -169,6 +195,10 @@ func (d *statusDotWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		))
 		d.label.Color(cs.TextSecondary).Draw(ctx, canvas)
 	}
+
+	if d.cfg.onClick != nil && d.IsFocused() {
+		drawPressableFocusRing(canvas, b, d.theme.Radii().S, cs.Accent.WithAlpha(tasteful.OpacityFocusRing))
+	}
 }
 
 // schedule keeps frames coming while the dot pulses.
@@ -180,11 +210,137 @@ func (d *statusDotWidget) schedule(ctx widget.Context) {
 	}
 }
 
-// Event ignores input.
-func (d *statusDotWidget) Event(widget.Context, event.Event) bool { return false }
+// Event handles pointer and keyboard activation when the dot is a button, and
+// shows/hides the hover tooltip. A plain indicator ignores all input.
+func (d *statusDotWidget) Event(ctx widget.Context, e event.Event) bool {
+	if !d.IsVisible() || !d.IsEnabled() {
+		return false
+	}
+	switch ev := e.(type) {
+	case *event.MouseEvent:
+		return d.handleMouse(ctx, ev)
+	case *event.KeyEvent:
+		if d.cfg.onClick != nil && d.IsFocused() && (ev.Key == event.KeyEnter || ev.Key == event.KeySpace) {
+			return d.handleActivationKey(ctx, ev)
+		}
+	}
+	return false
+}
 
-// AccessibilityRole reports a status bar when labelled, otherwise an image.
+func (d *statusDotWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) bool {
+	switch e.MouseType {
+	case event.MouseEnter:
+		if d.cfg.tooltip != "" {
+			d.showTip(ctx)
+		}
+		if d.cfg.onClick != nil {
+			ctx.SetCursor(widget.CursorPointer)
+		}
+		return false
+	case event.MouseLeave:
+		if d.tipOpen {
+			d.hideTip(ctx)
+		}
+		ctx.SetCursor(widget.CursorDefault)
+		return false
+	case event.MousePress:
+		if d.cfg.onClick == nil || e.Button != event.ButtonLeft || !d.Bounds().Contains(e.Position) {
+			return false
+		}
+		d.pressed = true
+		ctx.RequestFocus(d)
+		ctx.InvalidateRect(d.Bounds())
+		return true
+	case event.MouseRelease:
+		if d.cfg.onClick == nil || e.Button != event.ButtonLeft {
+			return false
+		}
+		wasPressed := d.pressed
+		d.pressed = false
+		ctx.InvalidateRect(d.Bounds())
+		if wasPressed && d.Bounds().Contains(e.Position) {
+			d.activate()
+		}
+		return true
+	}
+	return false
+}
+
+// handleActivationKey mirrors the core button: a key press runs the pressed
+// state and the key release fires the activation.
+func (d *statusDotWidget) handleActivationKey(ctx widget.Context, e *event.KeyEvent) bool {
+	switch e.KeyType {
+	case event.KeyPress:
+		d.pressed = true
+		ctx.InvalidateRect(d.Bounds())
+		return true
+	case event.KeyRelease:
+		wasPressed := d.pressed
+		d.pressed = false
+		ctx.InvalidateRect(d.Bounds())
+		if wasPressed {
+			d.activate()
+		}
+		return true
+	}
+	return false
+}
+
+// activate fires the click callback.
+func (d *statusDotWidget) activate() {
+	if d.cfg.onClick != nil {
+		d.cfg.onClick()
+	}
+}
+
+// showTip pushes the tooltip overlay above the dot.
+func (d *statusDotWidget) showTip(ctx widget.Context) {
+	if d.tipOpen || d.cfg.tooltip == "" {
+		return
+	}
+	om := ctx.OverlayManager()
+	if om == nil {
+		return
+	}
+	size := statusTipSize(d.theme, d.cfg.tooltip)
+	anchor := d.ScreenBounds()
+	if anchor.IsEmpty() {
+		anchor = d.Bounds()
+	}
+	pos := popover.CalculatePosition(popover.Top, anchor, size, ctx.WindowSize(), statusTipGap)
+	tip := &statusTip{theme: d.theme, text: d.cfg.tooltip, size: size}
+	tip.SetBounds(geometry.FromPointSize(pos, size))
+	tip.SetVisible(true)
+	tip.SetEnabled(true)
+	d.tip = tip
+	d.tipOpen = true
+	om.PushOverlay(tip, func() { d.hideTip(ctx) })
+}
+
+// hideTip removes the tooltip overlay.
+func (d *statusDotWidget) hideTip(ctx widget.Context) {
+	if !d.tipOpen {
+		return
+	}
+	d.tipOpen = false
+	if om := ctx.OverlayManager(); om != nil && d.tip != nil {
+		om.RemoveOverlay(d.tip)
+	}
+	d.tip = nil
+}
+
+// IsFocusable implements [widget.Focusable]: only a clickable dot is a focus
+// target.
+func (d *statusDotWidget) IsFocusable() bool {
+	return d.IsVisible() && d.IsEnabled() && d.cfg.onClick != nil
+}
+
+// AccessibilityRole reports a button when clickable, otherwise a status bar
+// when labelled, otherwise an image.
 func (d *statusDotWidget) AccessibilityRole() a11y.Role {
+	if d.cfg.onClick != nil {
+		return a11y.RoleButton
+	}
 	if d.cfg.label != "" {
 		return a11y.RoleStatusBar
 	}
@@ -207,8 +363,13 @@ func (d *statusDotWidget) AccessibilityLabel() string {
 	return "Idle"
 }
 
-// AccessibilityHint is empty: the dot conveys state on its own.
-func (d *statusDotWidget) AccessibilityHint() string { return "" }
+// AccessibilityHint describes the interaction for a clickable dot.
+func (d *statusDotWidget) AccessibilityHint() string {
+	if d.cfg.onClick != nil {
+		return "Activates"
+	}
+	return ""
+}
 
 // AccessibilityValue is empty.
 func (d *statusDotWidget) AccessibilityValue() string { return "" }
@@ -218,5 +379,64 @@ func (d *statusDotWidget) AccessibilityState() a11y.State {
 	return a11y.State{Busy: d.pulses()}
 }
 
-// AccessibilityActions is empty: the dot is not interactive.
-func (d *statusDotWidget) AccessibilityActions() []a11y.Action { return nil }
+// AccessibilityActions reports the click action when the dot is a button.
+func (d *statusDotWidget) AccessibilityActions() []a11y.Action {
+	if d.cfg.onClick == nil {
+		return nil
+	}
+	return []a11y.Action{a11y.ActionClick}
+}
+
+// statusTip is the small hover overlay shown above a dot with
+// [StatusDotTooltip]. It is pushed onto the overlay stack and painted with the
+// shared Tasteful tooltip painter, so it matches the rest of the design
+// language.
+type statusTip struct {
+	widget.WidgetBase
+
+	theme *tasteful.Theme
+	text  string
+	size  geometry.Size
+}
+
+// Layout reports the pre-computed tooltip size.
+func (t *statusTip) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
+	return c.Constrain(t.size)
+}
+
+// Draw paints the tooltip surface and its text.
+func (t *statusTip) Draw(_ widget.Context, canvas widget.Canvas) {
+	if canvas == nil || t.Bounds().IsEmpty() {
+		return
+	}
+	tasteful.PopoverPainter{Theme: t.theme}.PaintTooltip(canvas, &popover.TooltipPaintState{
+		Bounds:    t.Bounds(),
+		Text:      t.text,
+		Placement: popover.Top,
+	})
+}
+
+// Event ignores input: the tooltip is a passive overlay.
+func (t *statusTip) Event(widget.Context, event.Event) bool { return false }
+
+// Children returns nil: the tooltip is a leaf overlay.
+func (t *statusTip) Children() []widget.Widget { return nil }
+
+// statusTipGap is the spacing between the dot and its tooltip.
+const statusTipGap float32 = 6
+
+// statusTipMaxW caps the tooltip text width before wrapping is approximated.
+const statusTipMaxW float32 = 300
+
+// statusTipSize estimates the tooltip size using the same char-width heuristic
+// the shared painter uses, so the overlay matches what is drawn.
+func statusTipSize(theme *tasteful.Theme, text string) geometry.Size {
+	font := theme.FontSize(tasteful.SizeSecondary)
+	tw := float32(len([]rune(text))) * font * 0.5
+	if tw > statusTipMaxW {
+		tw = statusTipMaxW
+	}
+	width := tw + tasteful.SpaceS*2
+	height := font + tasteful.SpaceXSM*2
+	return geometry.Sz(width, height)
+}

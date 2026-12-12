@@ -32,6 +32,7 @@ Start with the [getting-started guide](getting-started.md).
 | [icon](components/icon.md) | `component.Icon (composition)` | `core/icon` |
 | [linechart](components/linechart.md) | `tasteful.LineChartPainter` | `core/linechart` |
 | [link](components/link.md) | `component.Link (composition)` | `core/link` |
+| [listrow](components/listrow.md) | `component.ListRow (composition)` | `core/listrow` |
 | [listview](components/listview.md) | `tasteful.ListViewPainter` | `core/listview` |
 | [loadingrow](components/loadingrow.md) | `component.LoadingRow (composition)` | `core/loadingrow` |
 | [menubar](components/menubar.md) | `tasteful.MenuPainter` | `core/menu` |
@@ -41,6 +42,8 @@ Start with the [getting-started guide](getting-started.md).
 | [panelsplit](components/panelsplit.md) | `tasteful.SplitViewPainter` | `core/panelsplit` |
 | [paragraph](components/paragraph.md) | `component.Paragraph (composition)` | `core/paragraph` |
 | [popover](components/popover.md) | `tasteful.PopoverPainter` | `core/popover` |
+| [popupmenu](components/popupmenu.md) | `component.PopupMenu (composition)` | `core/menu` |
+| [pressable](components/pressable.md) | `component.Pressable (composition)` | `core/pressable` |
 | [progress](components/progress.md) | `tasteful.ProgressPainter` | `core/progress` |
 | [progressbar](components/progressbar.md) | `tasteful.ProgressBarPainter` | `core/progressbar` |
 | [radio](components/radio.md) | `tasteful.RadioPainter` | `core/radio` |

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/gogpu/ui/a11y"
+	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/widget"
 
@@ -91,5 +92,106 @@ func TestStatusDotAccessibility(t *testing.T) {
 	okDot, _ := newTestStatusDot(t, StatusDotVariant(StatusOK))
 	if got := any(okDot).(a11y.Accessible).AccessibilityLabel(); got != "OK" {
 		t.Fatalf("ok label = %q, want %q", got, "OK")
+	}
+}
+
+func TestStatusDotClickableBecomesButton(t *testing.T) {
+	w, _ := newTestStatusDot(t, StatusDotOnClick(func() {}))
+	if !w.IsFocusable() {
+		t.Fatal("clickable dot must be focusable")
+	}
+	if got := w.AccessibilityRole(); got != a11y.RoleButton {
+		t.Fatalf("role = %v, want RoleButton", got)
+	}
+	if acts := w.AccessibilityActions(); len(acts) != 1 || acts[0] != a11y.ActionClick {
+		t.Fatalf("actions = %v, want [ActionClick]", acts)
+	}
+	if got := w.AccessibilityHint(); got != "Activates" {
+		t.Fatalf("hint = %q, want %q", got, "Activates")
+	}
+
+	// A plain dot stays an image and is not a focus target.
+	bare, _ := newTestStatusDot(t)
+	if bare.IsFocusable() {
+		t.Fatal("plain dot must not be focusable")
+	}
+	if got := bare.AccessibilityRole(); got != a11y.RoleImage {
+		t.Fatalf("plain role = %v, want RoleImage", got)
+	}
+}
+
+func TestStatusDotKeyboardActivates(t *testing.T) {
+	calls := 0
+	w, ctx := newTestStatusDot(t, StatusDotOnClick(func() { calls++ }))
+	w.SetFocused(true)
+
+	w.Event(ctx, event.NewKeyEvent(event.KeyPress, event.KeyEnter, 0, event.ModNone))
+	if calls != 0 {
+		t.Fatalf("Enter press fired before release")
+	}
+	w.Event(ctx, event.NewKeyEvent(event.KeyRelease, event.KeyEnter, 0, event.ModNone))
+	if calls != 1 {
+		t.Fatalf("Enter activated %d times, want 1", calls)
+	}
+
+	w.Event(ctx, event.NewKeyEvent(event.KeyPress, event.KeySpace, 0, event.ModNone))
+	w.Event(ctx, event.NewKeyEvent(event.KeyRelease, event.KeySpace, 0, event.ModNone))
+	if calls != 2 {
+		t.Fatalf("Space activated %d times total, want 2", calls)
+	}
+}
+
+func TestStatusDotClickActivatesOnRelease(t *testing.T) {
+	calls := 0
+	w, ctx := newTestStatusDot(t, StatusDotOnClick(func() { calls++ }))
+	at := geometry.Pt(w.Bounds().Width()/2, w.Bounds().Height()/2)
+
+	w.Event(ctx, &event.MouseEvent{
+		MouseType: event.MousePress, Button: event.ButtonLeft, Buttons: event.ButtonStateLeft, Position: at,
+	})
+	if calls != 0 {
+		t.Fatalf("press fired before release")
+	}
+	w.Event(ctx, &event.MouseEvent{
+		MouseType: event.MouseRelease, Button: event.ButtonLeft, Position: at,
+	})
+	if calls != 1 {
+		t.Fatalf("click fired %d times, want 1", calls)
+	}
+}
+
+func TestStatusDotTooltipShowsAndHides(t *testing.T) {
+	w, _ := newTestStatusDot(t, StatusDotTooltip("Saved"))
+	ctx := widget.NewContext()
+	om := &overlayRecorder{}
+	ctx.SetOverlayManager(om)
+
+	w.showTip(ctx)
+	if !w.tipOpen {
+		t.Fatal("tip did not open")
+	}
+	if om.pushed == nil {
+		t.Fatal("showTip did not push an overlay")
+	}
+	w.hideTip(ctx)
+	if w.tipOpen {
+		t.Fatal("tip did not close")
+	}
+	if om.removed == nil {
+		t.Fatal("hideTip did not remove the overlay")
+	}
+}
+
+func TestStatusDotNoTooltipHookWhenNotSet(t *testing.T) {
+	w, _ := newTestStatusDot(t)
+	ctx := widget.NewContext()
+	om := &overlayRecorder{}
+	ctx.SetOverlayManager(om)
+	w.showTip(ctx)
+	if w.tipOpen {
+		t.Fatal("tip opened without a tooltip string")
+	}
+	if om.pushed != nil {
+		t.Fatal("no tooltip string must push nothing")
 	}
 }

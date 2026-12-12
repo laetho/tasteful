@@ -123,6 +123,7 @@ implementation; every other `gogpu/ui` core widget is ported as
 | ErrorRow | `component.ErrorRow(theme, message, opts...)` | composition (danger, retry link) |
 | SideNav | `component.SideNav(theme, opts...)` | custom widget (nav items, icon-rail collapse, a11y) |
 | SectionList | `component.SectionList(theme, opts...)` | custom widget (single-choice, group headings, a11y) |
+| PopupMenu | `component.PopupMenu(theme, items, opts...)` | custom widget (overlay menu: icons/checks, shortcuts, headers, separators, mouse+keyboard, a11y) |
 
 Divider, Card, Alert, Tag, Skeleton, Link, Breadcrumbs, Surface, PanelHeader,
 EmptyState, LoadingRow and ErrorRow have no `gogpu/ui` core widget; they are

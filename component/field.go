@@ -11,16 +11,25 @@ import (
 type FieldOption func(*fieldConfig)
 
 type fieldConfig struct {
-	label    string
-	control  widget.Widget
-	hint     string
-	errText  string
-	required bool
+	label      string
+	control    widget.Widget
+	hint       string
+	errText    string
+	required   bool
+	labelQuiet bool
 }
 
 // FieldLabel sets the label rendered above the control.
 func FieldLabel(s string) FieldOption {
 	return func(c *fieldConfig) { c.label = s }
+}
+
+// FieldLabelQuiet renders the label in the secondary quiet style — regular
+// weight at the secondary size in the secondary text colour — instead of the
+// default bold primary label. It is for fields whose label is auxiliary rather
+// than the control's primary heading.
+func FieldLabelQuiet() FieldOption {
+	return func(c *fieldConfig) { c.labelQuiet = true }
 }
 
 // FieldControl sets the input widget wrapped by the field.
@@ -55,9 +64,15 @@ func Field(theme *tasteful.Theme, opts ...FieldOption) *primitives.BoxWidget {
 
 	children := make([]widget.Widget, 0, 3)
 	if cfg.label != "" {
-		labelParts := []widget.Widget{
-			primitives.Text(cfg.label).FontSize(theme.FontSize(tasteful.SizeSecondary)).Bold().Color(cs.Text),
+		labelColor := cs.Text
+		if cfg.labelQuiet {
+			labelColor = cs.TextSecondary
 		}
+		labelText := primitives.Text(cfg.label).FontSize(theme.FontSize(tasteful.SizeSecondary)).Color(labelColor)
+		if !cfg.labelQuiet {
+			labelText = labelText.Bold()
+		}
+		labelParts := []widget.Widget{labelText}
 		if cfg.required {
 			labelParts = append(labelParts, primitives.Text("*").FontSize(theme.FontSize(tasteful.SizeSecondary)).Color(cs.Danger))
 		}

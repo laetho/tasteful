@@ -124,6 +124,19 @@ func smokeCases() []smokeCase {
 				}),
 			)
 		}},
+		{"ListRow", func(th *tasteful.Theme) widget.Widget {
+			return component.ListRow(th,
+				component.ListRowTitle("Design review"),
+				component.ListRowSubtitle("project: tasteful"),
+				component.ListRowOnClick(func() {}),
+			)
+		}},
+		{"Pressable", func(th *tasteful.Theme) widget.Widget {
+			return component.Pressable(th,
+				primitives.Box(primitives.Text("Run")).Padding(8),
+				component.PressableOnClick(func() {}),
+			)
+		}},
 		{"MenuBar", func(th *tasteful.Theme) widget.Widget {
 			return component.MenuBar(th, []menu.TopMenu{{
 				Label: "File",

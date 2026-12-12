@@ -14,9 +14,10 @@ A labelled form row that wraps any control with hint and error text.
 | `error` | `string` | yes | Error text; replaces the hint. |
 | `hint` | `string` | yes | Helper text shown below the control. |
 | `label` | `string` | yes | Field label. |
+| `labelQuiet` | `boolean` | yes | Renders the label in the secondary quiet style (regular weight, secondary colour). |
 | `required` | `boolean` | yes | Marks the label with an asterisk. |
 
 ## Usage
 
-Wrap an input, set a hint for guidance, and set an error to surface validation. The error replaces the hint.
+Wrap an input, set a hint for guidance, and set an error to surface validation. The error replaces the hint. Use `labelQuiet` for an auxiliary label that should recede next to its neighbours.
 
