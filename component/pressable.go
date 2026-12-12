@@ -23,6 +23,7 @@ type pressableConfig struct {
 	overlay   bool    // draw the interaction fill over the child, for opaque content
 	motion    *MotionState
 	motionKey string
+	focusKey  string
 }
 
 // PressableOnClick sets the activation callback.
@@ -78,6 +79,22 @@ func PressableMotion(state *MotionState, key string) PressableOption {
 		c.motionKey = key
 	}
 }
+
+// PressableFocusKey sets the stable id used to restore keyboard focus to this
+// widget after a full widget-tree rebuild. An app that rebuilds its whole tree
+// on every dirty frame can record the currently focused widget's key before a
+// rebuild and re-focus the widget built with the same key afterwards, so focus
+// is not stolen by the rebuild (see [PressableWidget.FocusKey]). When empty the
+// widget is not a keyed focus target.
+func PressableFocusKey(key string) PressableOption {
+	return func(c *pressableConfig) { c.focusKey = key }
+}
+
+// FocusKey returns the stable key this widget was built with via
+// [PressableFocusKey], or "" when it is not a keyed focus target. It lets an app
+// that rebuilds its whole tree on every dirty frame identify the widget that
+// held focus across the rebuild and restore focus to the rebuilt instance.
+func (p *PressableWidget) FocusKey() string { return p.cfg.focusKey }
 
 // Pressable is a focusable, clickable container. It wraps any child widget and
 // adds the interaction behaviour of a button: a quiet hover/press fill (accent
@@ -252,7 +269,9 @@ func (p *PressableWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) b
 		}
 		p.pressed = true
 		p.MarkRedrawLocal()
-		ctx.RequestFocus(p)
+		// A pointer press must not move keyboard focus: focus arrives only via
+		// Tab/programmatic focus (macOS-style), so clicking a row does not steal
+		// focus from the composer and does not show a keyboard focus ring.
 		ctx.InvalidateRect(p.Bounds())
 		return true
 	case event.MouseRelease:

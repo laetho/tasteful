@@ -51,6 +51,7 @@ Start with the [getting-started guide](getting-started.md).
 | [scrollview](components/scrollview.md) | `tasteful.ScrollViewPainter` | `core/scrollview` |
 | [sectionlist](components/sectionlist.md) | `component.SectionList (composition)` | `core/sectionlist` |
 | [segmented](components/segmented.md) | `component.Segmented (composition)` | `core/segmented` |
+| [select](components/select.md) | `component.Select (composition)` | `core/select` |
 | [sidenav](components/sidenav.md) | `component.SideNav (composition)` | `core/sidenav` |
 | [skeleton](components/skeleton.md) | `component.Skeleton (composition)` | `core/skeleton` |
 | [slider](components/slider.md) | `tasteful.SliderPainter` | `core/slider` |

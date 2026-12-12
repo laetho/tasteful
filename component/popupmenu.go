@@ -304,7 +304,17 @@ func (m *PopupMenuWidget) openAt(ctx widget.Context, anchor widget.Widget, ancho
 	m.open = true
 	m.anchor = anchor
 	m.scroll = 0
-	m.setHighlight(m.firstSelectable())
+	// Re-evaluate the highlight so a row that was already highlighted at
+	// construction (via PopupMenuHighlight) still scrolls into view after the
+	// scroll offset is reset above (setHighlight no-ops when unchanged). Honour
+	// a requested highlight when it is a selectable row; otherwise fall back to
+	// the first action.
+	m.highlight = -1
+	if m.cfg.highlight >= 0 && m.isSelectable(m.cfg.highlight) {
+		m.setHighlight(m.cfg.highlight)
+	} else {
+		m.setHighlight(m.firstSelectable())
+	}
 
 	size := m.naturalSize()
 	pos := m.positionFor(anchorRect, size, ctx.WindowSize())

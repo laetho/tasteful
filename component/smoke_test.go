@@ -83,6 +83,12 @@ func smokeCases() []smokeCase {
 		{"Dropdown", func(th *tasteful.Theme) widget.Widget {
 			return component.Dropdown(th, dropdown.Items("One", "Two"))
 		}},
+		{"Select", func(th *tasteful.Theme) widget.Widget {
+			return component.Select(th,
+				component.SelectItems(component.SelectItem{Value: "one", Label: "One"}, component.SelectItem{Value: "two", Label: "Two"}),
+				component.SelectSelected("one"),
+			)
+		}},
 		{"Eyebrow", func(th *tasteful.Theme) widget.Widget {
 			return component.Eyebrow(th, "Section")
 		}},

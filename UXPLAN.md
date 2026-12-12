@@ -43,6 +43,17 @@ the cause is not confirmed yet; reproduce before fixing.
       clears on leave, disabled items and headers never highlight, and
       Up/Down skip non-actions (with wrap). Open/highlight state is owned by
       the overlay, so it survives widget-tree rebuilds.
+- [x] **Select** (`component/select.go`): a single-choice picker whose trigger
+      matches TextField/Dropdown (height, border, radius, padding, label font,
+      trailing chevron) and whose menu is a Tasteful `PopupMenu` — the selected
+      option is checked, highlighted and scrolled into view, the menu closes on
+      select/Escape/outside click and returns focus to the trigger. Selection is
+      app-owned via `SelectSelected` (survives rebuilds); the open menu lives on
+      the overlay. It is the **recommended replacement for `tasteful.Dropdown`**,
+      which still wraps the gogpu/ui core dropdown. Trigger keyboard:
+      Enter/Space/ArrowDown/ArrowUp open the menu (WAI-ARIA select-only
+      combobox); the value changes only by choosing in the open menu.
+      `PopupMenu` has no type-ahead, so Select does not either.
 
 ## Tokens
 

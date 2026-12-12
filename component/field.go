@@ -17,6 +17,7 @@ type fieldConfig struct {
 	errText    string
 	required   bool
 	labelQuiet bool
+	gap        float32
 }
 
 // FieldLabel sets the label rendered above the control.
@@ -53,11 +54,17 @@ func FieldRequired(v bool) FieldOption {
 	return func(c *fieldConfig) { c.required = v }
 }
 
+// FieldGap sets the vertical spacing between the label, the control and any
+// hint/error text (default [tasteful.SpaceXSM]).
+func FieldGap(v float32) FieldOption {
+	return func(c *fieldConfig) { c.gap = v }
+}
+
 // Field wraps a control with a label, an optional required marker, and a
 // hint or error message.
 func Field(theme *tasteful.Theme, opts ...FieldOption) *primitives.BoxWidget {
 	cs := colorsOf(theme)
-	cfg := fieldConfig{}
+	cfg := fieldConfig{gap: tasteful.SpaceXSM}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -90,5 +97,5 @@ func Field(theme *tasteful.Theme, opts ...FieldOption) *primitives.BoxWidget {
 		children = append(children, richWrappedText(theme, cfg.hint, tasteful.SizeHint, cs.TextSecondary, false))
 	}
 
-	return primitives.Box(children...).Gap(6).CrossAlign(primitives.CrossAxisStart)
+	return primitives.Box(children...).Gap(cfg.gap).CrossAlign(primitives.CrossAxisStart)
 }

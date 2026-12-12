@@ -44,6 +44,24 @@ func TestFieldDefaultLabelIsBoldPrimary(t *testing.T) {
 	}
 }
 
+func TestFieldGapOption(t *testing.T) {
+	theme := tasteful.New()
+	box := Field(theme, FieldLabel("Workspace"), FieldControl(fixedBox(10, 10)), FieldGap(tasteful.SpaceXS))
+	// The field gap default is SpaceXSM (6); FieldGap(SpaceXS) must override it
+	// so gap-sensitive callers (e.g. a labelled forms row) keep a tighter step.
+	if got := box.Style().Gap; got != tasteful.SpaceXS {
+		t.Fatalf("FieldGap(SpaceXS) not applied: gap = %v, want %v", got, tasteful.SpaceXS)
+	}
+}
+
+func TestFieldDefaultGapIsSpaceXSM(t *testing.T) {
+	theme := tasteful.New()
+	box := Field(theme, FieldLabel("Workspace"), FieldControl(fixedBox(10, 10)))
+	if got := box.Style().Gap; got != tasteful.SpaceXSM {
+		t.Fatalf("default field gap = %v, want %v", got, tasteful.SpaceXSM)
+	}
+}
+
 func TestFieldQuietLabelIsRegularSecondary(t *testing.T) {
 	theme := tasteful.New()
 	box := Field(theme, FieldLabel("Workspace"), FieldLabelQuiet(), FieldControl(fixedBox(10, 10)))

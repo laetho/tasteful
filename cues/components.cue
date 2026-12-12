@@ -494,6 +494,11 @@ Components: {
 				optional:    true
 				description: "Marks the label with an asterisk."
 			}
+			gap: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Vertical spacing between the label, control and hint/error (default 6)."
+			}
 		}
 	}
 	flow: #Component & {
@@ -1178,6 +1183,64 @@ Components: {
 				type:        "boolean"
 				optional:    true
 				description: "Disables interaction and dims the control."
+			}
+		}
+	}
+	select: #Component & {
+		name:    "select"
+		tag:     "select"
+		painter: "component.Select (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			items: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Flat options: value, label, optional secondary text, and disabled."
+			}
+			groups: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Labelled groups of options; each label becomes a section header in the open menu."
+			}
+			selected: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Value of the selected option (app-owned; empty shows the placeholder)."
+			}
+			onChange: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Callback invoked with the new value on selection."
+			}
+			placeholder: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Text shown while nothing is selected."
+			}
+			disabled: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Disables interaction, focus and dims the control."
+			}
+			label: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Accessibility label for the combobox (defaults to the placeholder)."
+			}
+			width: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Trigger width in logical pixels (default 200)."
+			}
+			menuWidth: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Open menu width in logical pixels (default 220)."
+			}
+			maxVisible: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Option rows shown before the menu scrolls (default 10)."
 			}
 		}
 	}

@@ -12,6 +12,7 @@ A labelled form row that wraps any control with hint and error text.
 | --- | --- | --- | --- |
 | `control` | `any` | yes | Input widget wrapped by the field. |
 | `error` | `string` | yes | Error text; replaces the hint. |
+| `gap` | `number` | yes | Vertical spacing between the label, control and hint/error (default 6). |
 | `hint` | `string` | yes | Helper text shown below the control. |
 | `label` | `string` | yes | Field label. |
 | `labelQuiet` | `boolean` | yes | Renders the label in the secondary quiet style (regular weight, secondary colour). |

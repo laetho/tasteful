@@ -305,6 +305,15 @@ Docs: {
 			{heading: "Usage", body: "Use arrows to move the selection when focused. Keep segment labels to a single word."},
 		]
 	}
+	select: #DocBlock & {
+		title:   "Select"
+		summary: "A single-choice picker with a form-control trigger and a popup menu of options."
+		sections: [
+			{heading: "Usage", body: "Replace Dropdown for select controls: Select builds its menu on Tasteful's PopupMenu, so hover only highlights enabled options, disabled options are never highlighted, and the open menu survives widget-tree rebuilds (it lives on the overlay stack) — the core dropdown's menu discards MouseLeave. Selection is app-owned: pass the value through `Selected` and read changes from `OnChange`; the trigger shows the selected label or the `Placeholder`."},
+			{heading: "Keyboard", body: "On the focused trigger, Enter, Space, ArrowDown and ArrowUp all open the menu, which highlights the selected option and scrolls it into view. Value changes only by choosing an option in the open menu — Up/Down are reserved for opening, following the WAI-ARIA select-only combobox pattern. Inside the open menu arrow keys navigate, Enter/Space select, Escape closes and returns focus to the trigger. There is no type-ahead: PopupMenu does not support it."},
+			{heading: "Options", body: "Pass a flat list with `Items`, or labelled groups with `Groups`; each group label becomes a section header. Values and labels are plain strings, and an option may carry secondary text (right-aligned in the menu) or be disabled. The trigger has no animation, so reduced motion is honoured."},
+		]
+	}
 	sidenav: #DocBlock & {
 		title:   "Side Nav"
 		summary: "The app-shell sidebar navigation, stacking nav items and groups with an icon-rail collapse mode."

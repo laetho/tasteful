@@ -248,7 +248,9 @@ func (d *statusDotWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) b
 			return false
 		}
 		d.pressed = true
-		ctx.RequestFocus(d)
+		// Pointer presses do not move keyboard focus (macOS-style): focus comes
+		// from Tab or programmatic focus, so clicking the dot never steals focus
+		// and never shows a keyboard focus ring.
 		ctx.InvalidateRect(d.Bounds())
 		return true
 	case event.MouseRelease:

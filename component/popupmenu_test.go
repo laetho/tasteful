@@ -378,6 +378,29 @@ func TestPopupMenu_OpenPositionsBelowAnchorAndFocuses(t *testing.T) {
 	}
 }
 
+func TestPopupMenu_OpenHonorsConfiguredHighlight(t *testing.T) {
+	ctx, om := newPopupTestContext(geometry.Sz(800, 600))
+	m := PopupMenu(tasteful.New(), []MenuItem{
+		ActionItem("Default", nil),
+		ActionItem("Alpha", nil),
+		ActionItem("Beta", nil),
+	}, PopupMenuWidth(200), PopupMenuRowHeight(40), PopupMenuHighlight(2))
+
+	anchor := &popupTestAnchor{}
+	anchor.SetScreenOrigin(geometry.Pt(100, 100))
+	anchor.SetBounds(geometry.FromPointSize(geometry.Pt(100, 100), geometry.Sz(200, 40)))
+
+	if !m.Open(ctx, anchor) {
+		t.Fatal("Open returned false")
+	}
+	if om.pushed == nil {
+		t.Fatal("Open did not push an overlay")
+	}
+	if m.highlight != 2 {
+		t.Fatalf("highlight = %d, want 2 (the configured row)", m.highlight)
+	}
+}
+
 func TestPopupMenu_OpenFlipsAboveWhenBelowWouldOverflow(t *testing.T) {
 	ctx, om := newPopupTestContext(geometry.Sz(800, 600))
 	m := PopupMenu(tasteful.New(), []MenuItem{

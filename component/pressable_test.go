@@ -12,6 +12,30 @@ import (
 	"github.com/laetho/tasteful"
 )
 
+// testFocusTarget is a minimal focusable widget that lets a test put keyboard
+// focus somewhere other than the widget under test, then verify a pointer press
+// does not steal it (focus arrives via Tab/programmatic focus only).
+type testFocusTarget struct {
+	widget.WidgetBase
+}
+
+func (t *testFocusTarget) IsFocusable() bool { return t.IsVisible() && t.IsEnabled() }
+
+func (t *testFocusTarget) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
+	return c.Constrain(geometry.Sz(0, 0))
+}
+func (t *testFocusTarget) Draw(_ widget.Context, _ widget.Canvas)     {}
+func (t *testFocusTarget) Event(_ widget.Context, _ event.Event) bool { return false }
+
+// newTestFocusTarget returns a focused, enabled focus target wired into ctx.
+func newTestFocusTarget(ctx widget.Context) widget.Widget {
+	target := &testFocusTarget{}
+	target.SetVisible(true)
+	target.SetEnabled(true)
+	ctx.RequestFocus(target)
+	return target
+}
+
 // newTestPressable builds a laid-out pressable with its child and a fresh context.
 func newTestPressable(t *testing.T, child widget.Widget, opts ...PressableOption) (*PressableWidget, widget.Context) {
 	t.Helper()
@@ -53,6 +77,31 @@ func TestPressableClickActivatesOnRelease(t *testing.T) {
 	}
 }
 
+func TestPressableClickActivatesWithoutTakingFocus(t *testing.T) {
+	calls := 0
+	p, ctx := newTestPressable(t, fixedBox(120, 48), PressableOnClick(func() { calls++ }))
+	target := newTestFocusTarget(ctx)
+	at := geometry.Pt(60, 24)
+
+	p.Event(ctx, &event.MouseEvent{
+		MouseType: event.MousePress, Button: event.ButtonLeft, Buttons: event.ButtonStateLeft, Position: at,
+	})
+	if calls != 0 {
+		t.Fatalf("press fired onClick %d times, want 0 before release", calls)
+	}
+	p.Event(ctx, &event.MouseEvent{
+		MouseType: event.MouseRelease, Button: event.ButtonLeft, Position: at,
+	})
+	if calls != 1 {
+		t.Fatalf("click fired %d times, want 1", calls)
+	}
+	// A pointer press must not move keyboard focus (macOS-style): focus stays on
+	// the widget the user tabbed to, so clicking a row never steals it.
+	if got := ctx.FocusedWidget(); got != target {
+		t.Fatalf("pointer press moved focus to %p, want it to stay on %p", got, target)
+	}
+}
+
 func TestPressableClickOutsideIgnored(t *testing.T) {
 	calls := 0
 	p, ctx := newTestPressable(t, fixedBox(120, 48), PressableOnClick(func() { calls++ }))
@@ -89,6 +138,25 @@ func TestPressableKeyboardActivates(t *testing.T) {
 		if calls != i+1 {
 			t.Fatalf("%v release activated %d total, want %d", key, calls, i+1)
 		}
+	}
+}
+
+// TestPressableTabFocusActivatesOnEnter: focus arrives via the same RequestFocus
+// path the focus manager uses for Tab, and Enter still activates.
+func TestPressableTabFocusActivatesOnEnter(t *testing.T) {
+	calls := 0
+	p, ctx := newTestPressable(t, fixedBox(120, 48), PressableOnClick(func() { calls++ }))
+	ctx.RequestFocus(p)
+	if !p.IsFocused() {
+		t.Fatal("RequestFocus did not focus the pressable")
+	}
+	p.Event(ctx, event.NewKeyEvent(event.KeyPress, event.KeyEnter, 0, event.ModNone))
+	if calls != 0 {
+		t.Fatal("Enter press fired before release")
+	}
+	p.Event(ctx, event.NewKeyEvent(event.KeyRelease, event.KeyEnter, 0, event.ModNone))
+	if calls != 1 {
+		t.Fatalf("Enter release activated %d times, want 1", calls)
 	}
 }
 
@@ -173,5 +241,15 @@ func TestPressableClickActionGatedOnHandler(t *testing.T) {
 	}
 	if !p.IsFocusable() {
 		t.Fatal("pressable without a handler must still be focusable")
+	}
+}
+
+func TestPressableFocusKey(t *testing.T) {
+	p, _ := newTestPressable(t, fixedBox(120, 48), PressableFocusKey("chat:abc"))
+	if got := p.FocusKey(); got != "chat:abc" {
+		t.Fatalf("FocusKey = %q, want %q", got, "chat:abc")
+	}
+	if p, _ := newTestPressable(t, fixedBox(120, 48)); p.FocusKey() != "" {
+		t.Fatalf("unset FocusKey = %q, want empty", p.FocusKey())
 	}
 }

@@ -111,10 +111,42 @@ func TestListRowAccessibilityAndClick(t *testing.T) {
 	}
 }
 
+func TestListRowClickActivatesWithoutTakingFocus(t *testing.T) {
+	calls := 0
+	p, _, ctx := newTestListRow(t, ListRowTitle("Open"), ListRowOnClick(func() { calls++ }))
+	target := newTestFocusTarget(ctx)
+	at := geometry.Pt(p.Bounds().Width()/2, p.Bounds().Height()/2)
+
+	p.Event(ctx, &event.MouseEvent{
+		MouseType: event.MousePress, Button: event.ButtonLeft, Buttons: event.ButtonStateLeft, Position: at,
+	})
+	p.Event(ctx, &event.MouseEvent{
+		MouseType: event.MouseRelease, Button: event.ButtonLeft, Position: at,
+	})
+	if calls != 1 {
+		t.Fatalf("row clicked %d times, want 1", calls)
+	}
+	// A pointer press must not move keyboard focus (macOS-style): clicking a keyed
+	// rail row leaves focus where it was instead of stealing it.
+	if got := ctx.FocusedWidget(); got != target {
+		t.Fatalf("pointer press moved focus to %p, want it to stay on %p", got, target)
+	}
+}
+
 func TestListRowLabelOverride(t *testing.T) {
 	p, _, _ := newTestListRow(t, ListRowTitle("Open"), ListRowLabel("Open the file"))
 	var acc a11y.Accessible = p
 	if got := acc.AccessibilityLabel(); got != "Open the file" {
 		t.Fatalf("label = %q, want %q", got, "Open the file")
+	}
+}
+
+func TestListRowFocusKey(t *testing.T) {
+	p, _, _ := newTestListRow(t, ListRowTitle("Open"), ListRowFocusKey("chat:abc"))
+	if got := p.FocusKey(); got != "chat:abc" {
+		t.Fatalf("FocusKey = %q, want %q", got, "chat:abc")
+	}
+	if p, _, _ := newTestListRow(t, ListRowTitle("Open")); p.FocusKey() != "" {
+		t.Fatalf("unset FocusKey = %q, want empty", p.FocusKey())
 	}
 }

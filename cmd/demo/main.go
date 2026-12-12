@@ -667,6 +667,9 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			).Gap(14).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(
+			card(theme, "Select", selectCard(theme)),
+		),
+		row(
 			card(theme, "Spinner", primitives.Box(
 				primitives.HBox(
 					component.Spinner(theme, component.SpinnerSize(16)),
@@ -1084,6 +1087,65 @@ func popupMenuCard(theme *tasteful.Theme) widget.Widget {
 		).Gap(6).CrossAlign(primitives.CrossAxisCenter),
 		menu,
 	).Gap(10).CrossAlign(primitives.CrossAxisStart)
+}
+
+// selectCard renders the Select in its closed, disabled and opened states. The
+// real menu opens on the overlay stack, which the offscreen renderer cannot
+// host (no OverlayManager), so the opened state is drawn as a labelled static
+// PopupMenu built from the same option rows, with the selected option checked —
+// exactly as it appears when opened below the trigger.
+func selectCard(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	sel := component.Select(theme,
+		component.SelectPlaceholder("Choose a model"),
+		component.SelectSelected("drama-auto"),
+		component.SelectLabel("Model"),
+		component.SelectWidth(280),
+		component.SelectMenuWidth(280),
+		component.SelectGroups(
+			component.SelectGroup{Label: "Default", Items: []component.SelectItem{
+				{Value: "default", Label: "Default"},
+			}},
+			component.SelectGroup{Label: "Drama", Items: []component.SelectItem{
+				{Value: "drama-auto", Label: "Drama-Auto", Secondary: "auto"},
+				{Value: "drama-turbo", Label: "Drama-Turbo", Secondary: "turbo"},
+			}},
+			component.SelectGroup{Label: "Anthropic", Items: []component.SelectItem{
+				{Value: "claude-3.7", Label: "Claude 3.7", Secondary: "fast"},
+				{Value: "claude-3.5", Label: "Claude 3.5", Disabled: true},
+			}},
+		),
+	)
+	disabled := component.Select(theme,
+		component.SelectPlaceholder("Choose a model"),
+		component.SelectSelected("claude-3.7"),
+		component.SelectDisabled(true),
+		component.SelectWidth(280),
+	)
+
+	items := sel.MenuItems()
+	hi := -1
+	for i, it := range items {
+		if it.Checked {
+			hi = i
+			break
+		}
+	}
+	opened := component.PopupMenu(theme, items,
+		component.PopupMenuLabel("Model"),
+		component.PopupMenuWidth(280),
+		component.PopupMenuHighlight(hi),
+		component.PopupMenuRowHeight(36),
+	)
+
+	return primitives.Box(
+		sel,
+		disabled,
+		primitives.Box(
+			primitives.Text("Opened").FontSize(11).Color(c.TextSecondary),
+			opened,
+		).Gap(4).CrossAlign(primitives.CrossAxisStart),
+	).Gap(14).CrossAlign(primitives.CrossAxisStart)
 }
 
 // toolbarIcon returns the gogpu/ui built-in icon data for name, or an empty

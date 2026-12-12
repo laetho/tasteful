@@ -29,6 +29,7 @@ type listRowConfig struct {
 	radius    float32
 	motion    *MotionState
 	motionKey string
+	focusKey  string
 	padX      float32
 	padY      float32
 	sideGap   float32
@@ -100,6 +101,12 @@ func ListRowMotion(state *MotionState, key string) ListRowOption {
 	}
 }
 
+// ListRowFocusKey sets the stable id used to restore keyboard focus to this row
+// after a full widget-tree rebuild (see [PressableFocusKey]).
+func ListRowFocusKey(key string) ListRowOption {
+	return func(c *listRowConfig) { c.focusKey = key }
+}
+
 // ListRow is a clickable, keyboard-accessible list row built on [Pressable]: a
 // title, an optional muted secondary line, optional leading and trailing
 // widgets, a selected fill, and single-line ellipsis truncation on the title
@@ -146,6 +153,9 @@ func ListRow(theme *tasteful.Theme, opts ...ListRowOption) *PressableWidget {
 	}
 	if cfg.motion != nil {
 		popts = append(popts, PressableMotion(cfg.motion, cfg.motionKey))
+	}
+	if cfg.focusKey != "" {
+		popts = append(popts, PressableFocusKey(cfg.focusKey))
 	}
 	return Pressable(theme, body, popts...)
 }

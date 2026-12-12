@@ -160,6 +160,28 @@ func TestStatusDotClickActivatesOnRelease(t *testing.T) {
 	}
 }
 
+func TestStatusDotClickActivatesWithoutTakingFocus(t *testing.T) {
+	calls := 0
+	w, ctx := newTestStatusDot(t, StatusDotOnClick(func() { calls++ }))
+	target := newTestFocusTarget(ctx)
+	at := geometry.Pt(w.Bounds().Width()/2, w.Bounds().Height()/2)
+
+	w.Event(ctx, &event.MouseEvent{
+		MouseType: event.MousePress, Button: event.ButtonLeft, Buttons: event.ButtonStateLeft, Position: at,
+	})
+	w.Event(ctx, &event.MouseEvent{
+		MouseType: event.MouseRelease, Button: event.ButtonLeft, Position: at,
+	})
+	if calls != 1 {
+		t.Fatalf("click fired %d times, want 1", calls)
+	}
+	// A pointer press must not move keyboard focus (macOS-style): focus stays on
+	// the already-focused widget.
+	if got := ctx.FocusedWidget(); got != target {
+		t.Fatalf("pointer press moved focus to %p, want it to stay on %p", got, target)
+	}
+}
+
 func TestStatusDotTooltipShowsAndHides(t *testing.T) {
 	w, _ := newTestStatusDot(t, StatusDotTooltip("Saved"))
 	ctx := widget.NewContext()
