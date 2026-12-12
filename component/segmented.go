@@ -22,16 +22,45 @@ const (
 	segmentedItemPadX  float32 = 12
 	segmentedFontSize          = tasteful.SizeSecondary
 	segmentedFocusRing float32 = 2
+
+	// Subordinate (small) density: a shorter track, tighter padding and smaller
+	// type, used when a Segmented is nested beneath a primary one so the second
+	// level reads as a quieter sub-navigation rather than a peer control.
+	segmentedSmallHeight   float32 = 24
+	segmentedSmallInset    float32 = 2.5
+	segmentedSmallItemPadX float32 = 8
+	segmentedSmallFontSize         = tasteful.SizeHint
+
+	// segmentedQuietTrackOpacity fades the ControlBg track toward the page
+	// background for the quiet variant, so a nested Segmented recedes without
+	// losing the accent pill that marks the active choice.
+	segmentedQuietTrackOpacity float32 = 0.55
+)
+
+// SegmentedSizeType is the visual density of a [Segmented] control.
+type SegmentedSizeType int
+
+const (
+	// SegmentedSizeDefault is the standard segmented control (28px track).
+	SegmentedSizeDefault SegmentedSizeType = iota
+	// SegmentedSizeSmall is a compact, subordinate density (24px track, smaller
+	// type, tighter padding) for a nested/second-level control.
+	SegmentedSizeSmall
 )
 
 // segmentedConfig holds the resolved options for a [Segmented].
 type segmentedConfig struct {
-	items     []string
-	selected  int
-	onChange  func(int)
-	fontSize  float32
-	disabled  bool
-	a11yLabel string
+	items        []string
+	selected     int
+	onChange     func(int)
+	fontSize     float32
+	fontExplicit bool
+	disabled     bool
+	quiet        bool
+	size         SegmentedSizeType
+	a11yLabel    string
+	motion       *MotionState
+	key          string
 }
 
 // SegmentedOption configures a [Segmented].
@@ -55,12 +84,38 @@ func SegmentedOnChange(fn func(int)) SegmentedOption {
 
 // SegmentedFontSize sets the label font size (default 12).
 func SegmentedFontSize(v float32) SegmentedOption {
-	return func(c *segmentedConfig) { c.fontSize = v }
+	return func(c *segmentedConfig) { c.fontSize = v; c.fontExplicit = true }
 }
 
 // SegmentedDisabled disables the control.
 func SegmentedDisabled(v bool) SegmentedOption {
 	return func(c *segmentedConfig) { c.disabled = v }
+}
+
+// SegmentedSize sets the control density. [SegmentedSizeSmall] produces a
+// shorter, tighter, smaller-type control for a second-level sub-navigation.
+// The default render is unchanged.
+func SegmentedSize(v SegmentedSizeType) SegmentedOption {
+	return func(c *segmentedConfig) { c.size = v }
+}
+
+// SegmentedQuiet draws the control with a quieter track and muted unselected
+// labels, so a Segmented used as a subordinate second level recedes behind the
+// primary control while keeping the accent pill for the active choice.
+func SegmentedQuiet(v bool) SegmentedOption {
+	return func(c *segmentedConfig) { c.quiet = v }
+}
+
+// SegmentedMotion gives the control an app-owned [MotionState] that outlives
+// widget-tree rebuilds. Dramallama rebuilds its whole tree on every state
+// change, which would otherwise leave a freshly built Segmented starting settled
+// at the new selection; with a state entry keyed by a stable id the pill slide
+// continues across the rebuild instead of snapping. Pass the same state to the
+// [SideNavMotion], [SectionListMotion] and [PanelSplitMotion] options so all of
+// the app's transitions share it. Without this option the control behaves
+// exactly as today.
+func SegmentedMotion(state *MotionState, key string) SegmentedOption {
+	return func(c *segmentedConfig) { c.motion = state; c.key = key }
 }
 
 // SegmentedLabel sets the accessibility label for the group.
@@ -88,9 +143,17 @@ func Segmented(theme *tasteful.Theme, opts ...SegmentedOption) widget.Widget {
 	if cfg.selected < 0 || cfg.selected >= len(cfg.items) {
 		cfg.selected = 0
 	}
+	if !cfg.fontExplicit {
+		if cfg.size == SegmentedSizeSmall {
+			cfg.fontSize = segmentedSmallFontSize
+		} else {
+			cfg.fontSize = segmentedFontSize
+		}
+	}
 	cfg.fontSize = theme.FontSize(cfg.fontSize)
 
 	s := &segmentedWidget{theme: theme, cfg: cfg}
+	s.inset, s.baseHeight, s.itemPadX = segmentedGeometry(cfg.size)
 	s.labels = make([]*primitives.TextWidget, len(cfg.items))
 	s.labelTexts = make([]string, len(cfg.items))
 	for i, item := range cfg.items {
@@ -99,7 +162,28 @@ func Segmented(theme *tasteful.Theme, opts ...SegmentedOption) widget.Widget {
 		s.labelTexts[i] = item
 	}
 	s.anim = float32(cfg.selected)
+	if cfg.motion != nil {
+		// Mark the pill key as part of this build so the entry is pruned only
+		// once the control leaves the tree, and resume any in-flight pill slide
+		// instead of starting settled at the new selection.
+		e := cfg.motion.Entry(cfg.key)
+		e.kind = motionSegmented
+		s.motion = e
+		if e.pill.init {
+			s.anim = e.pill.anim
+		}
+	}
 	return s
+}
+
+// segmentedGeometry returns the inset, track height and per-item padding for a
+// size. The default matches the package constants, so a default-rendered
+// Segmented is pixel-identical to before the size option existed.
+func segmentedGeometry(size SegmentedSizeType) (inset, height, padX float32) {
+	if size == SegmentedSizeSmall {
+		return segmentedSmallInset, segmentedSmallHeight, segmentedSmallItemPadX
+	}
+	return segmentedInset, segmentedHeight, segmentedItemPadX
 }
 
 // segmentedWidget is the segmented control implementation.
@@ -115,12 +199,36 @@ type segmentedWidget struct {
 	heights    []float32
 	padX       float32
 
+	// inset / baseHeight / itemPadX are the size-derived geometry (see
+	// segmentedGeometry), kept per-instance so a nested small control lays out
+	// and draws at its own scale.
+	inset      float32
+	baseHeight float32
+	itemPadX   float32
+
 	// anim is the interpolated position of the selected pill, in segment
 	// index space.
 	anim float32
+
+	// motion holds the persisted pill entry when a [SegmentedMotion] state is
+	// given, so a rebuilt control resumes the pill slide; localPill backs the
+	// same position when no state is configured (the default, unchanged
+	// behaviour). The entry is captured at construction so the pill is written
+	// back without re-stamping the motion key on every draw.
+	motion    *motionEntry
+	localPill segmentedState
 }
 
 var _ a11y.Accessible = (*segmentedWidget)(nil)
+
+// pillState returns the animation state backing this control: the shared motion
+// entry when one is configured, else the widget-local fallback.
+func (s *segmentedWidget) pillState() *segmentedState {
+	if s.motion != nil {
+		return &s.motion.pill
+	}
+	return &s.localPill
+}
 
 // Layout measures every label and returns the track size. When the natural
 // width exceeds the available width, it tightens the per-item padding to the
@@ -136,7 +244,7 @@ func (s *segmentedWidget) Layout(ctx widget.Context, c geometry.Constraints) geo
 	copy(s.labelTexts, s.cfg.items)
 	s.widths = make([]float32, len(s.labels))
 	s.heights = make([]float32, len(s.labels))
-	tallest := float32(segmentedHeight - 2*segmentedInset)
+	tallest := float32(s.baseHeight - 2*s.inset)
 
 	measurePass := func(pad float32) (total float32) {
 		for i, label := range s.labels {
@@ -153,9 +261,9 @@ func (s *segmentedWidget) Layout(ctx widget.Context, c geometry.Constraints) geo
 		return total
 	}
 
-	padX := segmentedItemPadX
+	padX := s.itemPadX
 	total := measurePass(padX)
-	avail := c.MaxWidth - 2*segmentedInset
+	avail := c.MaxWidth - 2*s.inset
 
 	if total > avail {
 		padX = tasteful.SpaceXS
@@ -176,11 +284,11 @@ func (s *segmentedWidget) Layout(ctx widget.Context, c geometry.Constraints) geo
 	}
 
 	s.padX = padX
-	height := tallest + 2*segmentedInset
-	if height < segmentedHeight {
-		height = segmentedHeight
+	height := tallest + 2*s.inset
+	if height < s.baseHeight {
+		height = s.baseHeight
 	}
-	return c.Constrain(geometry.Sz(total+2*segmentedInset, height))
+	return c.Constrain(geometry.Sz(total+2*s.inset, height))
 }
 
 // Draw paints the track, the sliding pill and the labels.
@@ -190,16 +298,22 @@ func (s *segmentedWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	s.advance(ctx)
 
 	trackRadius := b.Height() / 2
-	canvas.DrawRoundRect(b, cs.ControlBg, trackRadius)
+	track := cs.ControlBg
+	if s.cfg.quiet {
+		// Fade the track toward the page background so a nested (second-level)
+		// control recedes behind the primary one.
+		track = cs.ControlBg.WithAlpha(segmentedQuietTrackOpacity)
+	}
+	canvas.DrawRoundRect(b, track, trackRadius)
 	if s.cfg.disabled {
 		// The track keeps its shape but reads as inert.
 		canvas.DrawRoundRect(b, cs.Background.WithAlpha(tasteful.DisabledOpacity*0.5), trackRadius)
 	}
 
-	left := s.Bounds().Min.X + segmentedInset
+	left := s.Bounds().Min.X + s.inset
 	pillX, pillW := s.pillGeometry(left)
 	if len(s.cfg.items) > 0 {
-		pillRect := geometry.NewRect(pillX, b.Min.Y+segmentedInset, pillW, b.Height()-2*segmentedInset)
+		pillRect := geometry.NewRect(pillX, b.Min.Y+s.inset, pillW, b.Height()-2*s.inset)
 		colour := cs.Accent
 		if s.cfg.disabled {
 			colour = colour.WithAlpha(tasteful.DisabledOpacity)
@@ -217,6 +331,9 @@ func (s *segmentedWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		labelBounds := geometry.NewRect(x, b.Min.Y+(b.Height()-h)/2, width, h)
 
 		colour := cs.Text
+		if s.cfg.quiet && i != s.cfg.selected {
+			colour = cs.TextSecondary
+		}
 		if i == s.cfg.selected {
 			colour = cs.AccentText
 		}
@@ -266,14 +383,21 @@ func (s *segmentedWidget) pillGeometry(left float32) (x, w float32) {
 	return xFrom + (xTo-xFrom)*t, s.widths[from] + (s.widths[to]-s.widths[from])*t
 }
 
-// advance eases the pill towards the selected segment.
+// advance eases the pill towards the selected segment, persisting the pill's
+// position to the motion entry (when one is configured) so a rebuild resumes the
+// slide instead of starting settled at the new selection.
 func (s *segmentedWidget) advance(ctx widget.Context) {
+	st := s.pillState()
 	target := float32(s.cfg.selected)
 	if s.anim == target {
+		st.anim = s.anim
+		st.init = true
 		return
 	}
 	if reducedMotion(s.theme) {
 		s.anim = target
+		st.anim = s.anim
+		st.init = true
 		return
 	}
 
@@ -293,6 +417,8 @@ func (s *segmentedWidget) advance(ctx widget.Context) {
 			s.anim = target
 		}
 	}
+	st.anim = s.anim
+	st.init = true
 	if s.anim != target {
 		s.schedule(ctx)
 	}
@@ -345,7 +471,7 @@ func (s *segmentedWidget) Event(ctx widget.Context, e event.Event) bool {
 
 // indexAt maps an x coordinate to a segment index.
 func (s *segmentedWidget) indexAt(x float32) int {
-	edge := s.Bounds().Min.X + segmentedInset
+	edge := s.Bounds().Min.X + s.inset
 	for i, w := range s.widths {
 		edge += w
 		if x <= edge {

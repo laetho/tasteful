@@ -47,6 +47,33 @@ func ListRowSubtitle(s string) ListRowOption {
 	return func(c *listRowConfig) { c.subtitle = s }
 }
 
+// ListRowPadding overrides the row's horizontal and vertical padding (the
+// inset from the row edge to its content), letting a one-line row match a
+// denser pitch than the default [tasteful.SpaceM]/[tasteful.SpaceS]. It is
+// opt-in: the default ListRow keeps the token padding unchanged.
+func ListRowPadding(x, y float32) ListRowOption {
+	return func(c *listRowConfig) {
+		if x >= 0 {
+			c.padX = x
+		}
+		if y >= 0 {
+			c.padY = y
+		}
+	}
+}
+
+// ListRowTitleGap overrides the gap on either side of the text column (the
+// default [tasteful.SpaceS]). A row with no leading icon can set this to 0 so
+// its title sits flush at the row's content edge, aligning with a plain text
+// section label beside it.
+func ListRowTitleGap(v float32) ListRowOption {
+	return func(c *listRowConfig) {
+		if v >= 0 {
+			c.sideGap = v
+		}
+	}
+}
+
 // ListRowLeading adds a widget at the start of the row.
 func ListRowLeading(w widget.Widget) ListRowOption {
 	return func(c *listRowConfig) { c.leading = w }
@@ -321,6 +348,13 @@ func measureRowChild(w widget.Widget, ctx widget.Context, maxW float32) (float32
 // truncateRowText shortens s so a single line fits within width, appending an
 // ellipsis when cut. It measures with the same character-width heuristic the
 // primitives text widget uses, so the truncated line agrees with layout.
+//
+// The primitives text widget lays out a single line only while the rune count
+// is at most charsPerLine = floor(width/charW); one rune past that it wraps to
+// a second line and the row silently grows. The returned title (including the
+// ellipsis) is therefore kept to at most charsPerLine runes, so a long label
+// stays one line and fills the full text column right up to the trailing
+// action's left edge (minus the row's side gap).
 func truncateRowText(s string, fontSize, width float32) string {
 	if s == "" || width <= rowTextEps || width >= math.MaxFloat32 {
 		return s
@@ -328,23 +362,24 @@ func truncateRowText(s string, fontSize, width float32) string {
 	if rowTextWidth(s, fontSize) <= width {
 		return s
 	}
+	charW := fontSize * 0.6
+	if charW <= 0 {
+		return s
+	}
+	charsPerLine := int(width / charW)
+	avail := width - rowTextWidth(rowEllipsis, fontSize)
+	maxChars := int(avail / charW)
+	if maxChars > charsPerLine-1 {
+		maxChars = charsPerLine - 1
+	}
 	r := []rune(s)
-	lo, hi := 0, len(r)
-	for lo < hi {
-		mid := (lo + hi) / 2
-		if rowTextWidth(string(r[:mid]), fontSize) <= width-rowTextWidth(rowEllipsis, fontSize) {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
+	if maxChars > len(r) {
+		maxChars = len(r)
 	}
-	if lo > len(r) {
-		lo = len(r)
-	}
-	if lo <= 0 {
+	if maxChars <= 0 {
 		return rowEllipsis
 	}
-	return string(r[:lo]) + rowEllipsis
+	return string(r[:maxChars]) + rowEllipsis
 }
 
 // rowTextWidth estimates a string's rendered width using the primitives 0.6

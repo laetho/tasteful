@@ -7,6 +7,7 @@ import (
 	"github.com/gogpu/ui/a11y"
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
+	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
 
 	"github.com/laetho/tasteful"
@@ -148,5 +149,90 @@ func TestListRowFocusKey(t *testing.T) {
 	}
 	if p, _, _ := newTestListRow(t, ListRowTitle("Open")); p.FocusKey() != "" {
 		t.Fatalf("unset FocusKey = %q, want empty", p.FocusKey())
+	}
+}
+
+func TestListRowDefaultPaddingTokened(t *testing.T) {
+	_, body, _ := newTestListRow(t, ListRowTitle("Open"))
+	if body.cfg.padX != tasteful.SpaceM || body.cfg.padY != tasteful.SpaceS {
+		t.Fatalf("default padding = (%v,%v), want (SpaceM,SpaceS)=(%v,%v)",
+			body.cfg.padX, body.cfg.padY, tasteful.SpaceM, tasteful.SpaceS)
+	}
+	if body.cfg.sideGap != tasteful.SpaceS {
+		t.Fatalf("default sideGap = %v, want SpaceS (%v)", body.cfg.sideGap, tasteful.SpaceS)
+	}
+}
+
+func TestListRowPaddingOverridesTokens(t *testing.T) {
+	_, body, _ := newTestListRow(t,
+		ListRowTitle("Open"),
+		ListRowPadding(4, 0),
+		ListRowTitleGap(0),
+	)
+	if body.cfg.padX != 4 || body.cfg.padY != 0 {
+		t.Fatalf("padding = (%v,%v), want (4,0)", body.cfg.padX, body.cfg.padY)
+	}
+	if body.cfg.sideGap != 0 {
+		t.Fatalf("sideGap = %v, want 0", body.cfg.sideGap)
+	}
+	// sideGap 0 with no leading icon puts the title flush at padX.
+	if left := body.titleR.Min.X; left != body.cfg.padX {
+		t.Fatalf("title left = %v, want padX (%v)", left, body.cfg.padX)
+	}
+}
+
+func TestListRowZeroPaddingAlignsTitle(t *testing.T) {
+	// A no-leading, no-padding, no-gap row puts its title at the content edge,
+	// so it can line up with a plain text section label rendered beside it.
+	_, body, _ := newTestListRow(t, ListRowTitle("Open"), ListRowPadding(0, 0), ListRowTitleGap(0))
+	if left := body.titleR.Min.X; left != 0 {
+		t.Fatalf("title left = %v, want 0 (flush with content edge)", left)
+	}
+}
+
+func TestListRowTruncateRowTextStaysSingleLine(t *testing.T) {
+	long := strings.Repeat("A very long row title ", 20)
+	for _, width := range []float32{60, 120, 200, 300} {
+		got := truncateRowText(long, 13, width)
+		charW := float32(13) * 0.6
+		if n := len([]rune(got)); n > int(width/charW) {
+			t.Fatalf("truncateRowText(%v) = %d runes, more than one line allows (%d)", width, n, int(width/charW))
+		}
+		if rowTextWidth(got, 13) > width {
+			t.Fatalf("truncateRowText(%v) = %q, width %v > %v", width, got, rowTextWidth(got, 13), width)
+		}
+		if !strings.HasSuffix(got, "…") {
+			t.Fatalf("truncateRowText(%v) did not append an ellipsis: %q", width, got)
+		}
+	}
+}
+
+func TestListRowTruncatedTitleFillsToTrailingAction(t *testing.T) {
+	// The trailing action's left edge is at size.Width - padX - trailingW. A
+	// truncated title must fill the text column up to that edge minus the side
+	// gap (to within a character), and stay a single line.
+	trailing := primitives.Box().Width(50).Height(18)
+	long := strings.Repeat("Design review notes with the platform", 3)
+	p := ListRow(tasteful.New(), ListRowTitle(long), ListRowTrailing(trailing))
+	ctx := widget.NewContext()
+	size := p.Layout(ctx, geometry.Loose(geometry.Sz(300, 100)))
+	body := p.child.(*listRowBody)
+
+	contentW := size.Width - 2*body.cfg.padX
+	trailingW := body.trailingR.Width()
+	textW := contentW - trailingW - 2*body.cfg.sideGap // leading width is 0
+
+	titleW := body.titleSize.Width
+	if titleW > textW+0.01 {
+		t.Fatalf("title width %v exceeds text column %v", titleW, textW)
+	}
+	// Fills to within a character of the action's left edge minus the gap.
+	gap := (size.Width - body.cfg.padX - trailingW) - (body.cfg.padX + body.cfg.sideGap + titleW)
+	if gap > body.cfg.sideGap+13*0.6+0.01 {
+		t.Fatalf("gap between title and action = %v, want <= sideGap+char (%v)", gap, body.cfg.sideGap+13*0.6)
+	}
+	// Single line: the row content height is one title line (not two).
+	if body.titleSize.Height > 13*1.2+0.01 {
+		t.Fatalf("title height = %v, expected one line (~%v); title wrapped", body.titleSize.Height, 13*1.2)
 	}
 }

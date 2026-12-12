@@ -307,6 +307,32 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			)),
 		),
 		row(
+			card(theme, "TextArea", primitives.Box(
+				primitives.Box(component.TextArea(theme,
+					component.TextAreaValue(demoTextAreaSig),
+					component.TextAreaPlaceholder("Write a system prompt…"),
+				)).Width(320),
+				primitives.Box(component.TextArea(theme,
+					component.TextAreaPlaceholder("Write a system prompt…"),
+					component.TextAreaMinLines(4),
+				)).Width(320),
+				// The bare variant draws no fill/border/focus ring, so it embeds
+				// into a surrounding surface (here a bordered card) without a
+				// second frame.
+				primitives.Box(
+					primitives.Box(component.TextArea(theme,
+						component.TextAreaBare(),
+						component.TextAreaPadding(0, 0),
+						component.TextAreaPlaceholder("Embedded, borderless"),
+					)).
+						Rounded(theme.Radii().M).
+						BorderStyle(1, theme.Colors.InputBorder).
+						Padding(10).
+						Width(320),
+				).Width(320),
+			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+		),
+		row(
 			card(theme, "Dropdown", primitives.Box(
 				primitives.Box(component.Dropdown(theme,
 					dropdown.Items("One", "Two", "Three"),
@@ -559,6 +585,20 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 					component.SegmentedItems("Day", "Week", "Month"),
 					component.SegmentedSelected(1),
 					component.SegmentedDisabled(true),
+				),
+				// Two levels together: a primary Segmented with a subordinate
+				// (small + quiet) second level beneath it, as in a grouped
+				// settings sub-navigation.
+				component.Eyebrow(theme, "Grouped levels"),
+				component.Segmented(theme,
+					component.SegmentedItems("Models", "Workspace", "Safety", "System"),
+					component.SegmentedSelected(0),
+				),
+				component.Segmented(theme,
+					component.SegmentedItems("Connection", "Model", "Models", "Catalog"),
+					component.SegmentedSelected(2),
+					component.SegmentedSize(component.SegmentedSizeSmall),
+					component.SegmentedQuiet(true),
 				),
 			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
 			card(theme, "Status", primitives.Box(
@@ -965,6 +1005,7 @@ var (
 	demoScrollOffset = state.NewSignal[float32](0)
 	demoPanelSize    = state.NewSignal[float32](110)
 	demoNavCollapsed = state.NewSignal[bool](true)
+	demoTextAreaSig  = state.NewSignal[string]("Write a system prompt…")
 )
 
 // scrollAreaRows is the overflowing list shown in the ScrollArea card.

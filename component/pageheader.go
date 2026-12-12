@@ -281,3 +281,19 @@ func (p *PageHeaderWidget) Event(ctx widget.Context, e event.Event) bool {
 	}
 	return dispatchLocal(p.Bounds(), p.children, ctx, e)
 }
+
+// Children exposes the header's children so keyboard focus traversal can reach
+// the trailing actions and the below slot. Before the first Layout the title and
+// subtitle widgets do not exist yet, so it reports the configured widgets; that
+// is enough for a rebuild-time focus restore to find a keyed action.
+func (p *PageHeaderWidget) Children() []widget.Widget {
+	if len(p.children) > 0 {
+		return p.children
+	}
+	out := make([]widget.Widget, 0, len(p.cfg.actions)+1)
+	out = append(out, p.cfg.actions...)
+	if p.cfg.below != nil {
+		out = append(out, p.cfg.below)
+	}
+	return out
+}

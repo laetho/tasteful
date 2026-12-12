@@ -1184,6 +1184,21 @@ Components: {
 				optional:    true
 				description: "Disables interaction and dims the control."
 			}
+			size: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Control density: SegmentedSizeDefault or SegmentedSizeSmall for a second-level sub-navigation."
+			}
+			quiet: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Draws a quieter track and muted unselected labels for a subordinate second level."
+			}
+			motion: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Shared motion state (plus a stable key) that lets the pill slide survive full widget-tree rebuilds."
+			}
 		}
 	}
 	select: #Component & {
@@ -1230,7 +1245,7 @@ Components: {
 			width: #Prop & {
 				type:        "number"
 				optional:    true
-				description: "Trigger width in logical pixels (default 200)."
+				description: "Trigger width in logical pixels; by default the trigger fills the available width like TextField (keep this to pin a fixed width)."
 			}
 			menuWidth: #Prop & {
 				type:        "number"
@@ -1558,6 +1573,49 @@ Components: {
 				type:        "boolean"
 				optional:    true
 				description: "Disables editing and dims the field."
+			}
+		}
+	}
+	textarea: #Component & {
+		name:    "textarea"
+		tag:     "textarea"
+		painter: "component.TextArea (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			value: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Initial text (the field is two-way bound to a signal)."
+			}
+			placeholder: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Hint shown while empty and unfocused."
+			}
+			maxRunes: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Maximum rune count; 0 = unlimited."
+			}
+			maxLines: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Visible line cap (default 12); content past it is clipped."
+			}
+			minLines: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Minimum visible line count (default 4), so the field reads as multi-line."
+			}
+			onSubmit: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Callback invoked on Enter; when set, Shift+Enter inserts a newline."
+			}
+			label: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Accessibility label."
 			}
 		}
 	}

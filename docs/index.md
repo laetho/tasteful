@@ -64,6 +64,7 @@ Start with the [getting-started guide](getting-started.md).
 | [switch](components/switch.md) | `component.Switch (composition)` | `core/switch` |
 | [tabview](components/tabview.md) | `tasteful.TabViewPainter` | `core/tabview` |
 | [tag](components/tag.md) | `component.Tag (composition)` | `core/tag` |
+| [textarea](components/textarea.md) | `component.TextArea (composition)` | `core/textarea` |
 | [textfield](components/textfield.md) | `tasteful.TextFieldPainter` | `core/textfield` |
 | [titlebar](components/titlebar.md) | `tasteful.TitleBarPainter` | `core/titlebar` |
 | [toolbar](components/toolbar.md) | `tasteful.ToolbarPainter` | `core/toolbar` |

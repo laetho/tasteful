@@ -281,3 +281,62 @@ func TestSegmentedIndexAtUsesDrawnWidths(t *testing.T) {
 		t.Fatalf("indexAt(%v) = %d, want %d (last segment)", right, got, len(w.cfg.items)-1)
 	}
 }
+
+func TestSegmentedSmallGeometry(t *testing.T) {
+	def, _ := newTestSegmented(t, SegmentedItems("A", "B", "C"))
+	small, _ := newTestSegmented(t, SegmentedItems("A", "B", "C"), SegmentedSize(SegmentedSizeSmall))
+
+	// The small control is shorter and uses tighter padding than the default.
+	if small.Bounds().Height() >= def.Bounds().Height() {
+		t.Errorf("small height %v, want < default %v", small.Bounds().Height(), def.Bounds().Height())
+	}
+	if small.inset != segmentedSmallInset || small.baseHeight != segmentedSmallHeight || small.itemPadX != segmentedSmallItemPadX {
+		t.Errorf("small geometry = (%v,%v,%v), want (%v,%v,%v)",
+			small.inset, small.baseHeight, small.itemPadX,
+			segmentedSmallInset, segmentedSmallHeight, segmentedSmallItemPadX)
+	}
+	if small.cfg.fontSize >= def.cfg.fontSize {
+		t.Errorf("small font %v, want < default %v", small.cfg.fontSize, def.cfg.fontSize)
+	}
+	// The default is unchanged: it keeps the package base geometry.
+	if def.inset != segmentedInset || def.baseHeight != segmentedHeight || def.itemPadX != segmentedItemPadX {
+		t.Errorf("default geometry changed = (%v,%v,%v)", def.inset, def.baseHeight, def.itemPadX)
+	}
+}
+
+func TestSegmentedSmallLayoutFits(t *testing.T) {
+	// A nested small control lays out within a narrow column (the settings
+	// content width at 900px with the catalog drawer open) without overflowing.
+	w, size := narrowSegmented(t, 340, SegmentedSize(SegmentedSizeSmall), SegmentedQuiet(true),
+		SegmentedItems("Connection", "Model", "Models", "Catalog"))
+	if size.Width > 340 {
+		t.Fatalf("width = %v, want <= 340", size.Width)
+	}
+	if w.Bounds().Width() > 340 {
+		t.Errorf("bounds width %v, want <= 340", w.Bounds().Width())
+	}
+	if size.Height < segmentedSmallHeight {
+		t.Errorf("height = %v, want >= %v", size.Height, segmentedSmallHeight)
+	}
+}
+
+func TestSegmentedQuietInputStillWorks(t *testing.T) {
+	var calls []int
+	w, ctx := newTestSegmented(t,
+		SegmentedItems("A", "B", "C"),
+		SegmentedSize(SegmentedSizeSmall),
+		SegmentedQuiet(true),
+		SegmentedOnChange(func(i int) { calls = append(calls, i) }),
+	)
+	if !w.cfg.quiet {
+		t.Error("quiet flag not set")
+	}
+	w.SetFocused(true)
+	w.Event(ctx, &event.KeyEvent{KeyType: event.KeyPress, Key: event.KeyRight})
+	if w.cfg.selected != 1 {
+		t.Errorf("selected = %d, want 1", w.cfg.selected)
+	}
+	if len(calls) != 1 || calls[0] != 1 {
+		t.Errorf("onChange = %v, want [1]", calls)
+	}
+}

@@ -1,8 +1,12 @@
 package component
 
 import (
+	"image"
+	"reflect"
 	"testing"
 
+	"github.com/gogpu/ui/geometry"
+	"github.com/gogpu/ui/offscreen"
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
 
@@ -78,5 +82,109 @@ func TestFieldQuietLabelIsRegularSecondary(t *testing.T) {
 	}
 	if st.FontSize != theme.FontSize(tasteful.SizeSecondary) {
 		t.Fatalf("quiet label font = %v, want SizeSecondary", st.FontSize)
+	}
+}
+
+// longHint is a hint long enough to wrap to two lines at a narrow field width.
+const longHint = "System prompt prepended to a run that executes as this agent."
+
+// findHintHeight walks a widget tree and returns the drawn height of the first
+// wrapped hint (a tasteful.RichText), or -1. The hint is the only wrapped prose
+// in a Field, so its reported height is the height the field reserves for it.
+func findHintHeight(w widget.Widget) float32 {
+	// richText is unexported; match on the concrete type name.
+	if t := reflect.TypeOf(w).String(); t == "*tasteful.richText" {
+		if b, ok := w.(interface{ Bounds() geometry.Rect }); ok {
+			return b.Bounds().Height()
+		}
+	}
+	if c, ok := w.(interface{ Children() []widget.Widget }); ok {
+		for _, ch := range c.Children() {
+			if h := findHintHeight(ch); h >= 0 {
+				return h
+			}
+		}
+	}
+	return -1
+}
+
+// textBandCount returns the number of horizontal bands (runs of rows) that
+// contain non-transparent pixels. It is used to verify the hint's wrapped lines
+// are all drawn.
+func textBandCount(img *image.RGBA) int {
+	b := img.Bounds()
+	bands := 0
+	in := false
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		has := false
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if _, _, _, a := img.At(x, y).RGBA(); a > 0 {
+				has = true
+				break
+			}
+		}
+		if has && !in {
+			in = true
+			bands++
+		} else if !has && in {
+			in = false
+		}
+	}
+	return bands
+}
+
+// TestFieldHintReservesWrappedHeight verifies a long hint in a narrow Field
+// wraps to two lines and the Field reserves both lines' height (so the second
+// line is drawn, not clipped), while a wide Field keeps it on one line.
+func TestFieldHintReservesWrappedHeight(t *testing.T) {
+	theme := tasteful.New()
+	long := Field(theme,
+		FieldLabel("Instructions"), FieldLabelQuiet(),
+		FieldHint(longHint), FieldGap(tasteful.SpaceXS),
+	)
+	short := Field(theme,
+		FieldLabel("Instructions"), FieldLabelQuiet(),
+		FieldHint("Short hint."), FieldGap(tasteful.SpaceXS),
+	)
+	ctx := widget.NewContext()
+
+	// Narrow: the long hint must wrap to two lines, so its reported height is
+	// two hint lines (~2 * SizeHint * 1.45) — strictly more than the short one.
+	narrow := primitives.Box(long).CrossAlign(primitives.CrossAxisStretch)
+	narrowSize := narrow.Layout(ctx, geometry.Loose(geometry.Sz(280, geometry.Infinity)))
+	shortNarrow := primitives.Box(short).CrossAlign(primitives.CrossAxisStretch)
+	shortSize := shortNarrow.Layout(ctx, geometry.Loose(geometry.Sz(280, geometry.Infinity)))
+
+	if longWidth, hintH := narrowSize.Width, findHintHeight(narrow); hintH <= 0 {
+		t.Fatalf("long hint height = %v (want > 0)", hintH)
+	} else {
+		lineH := theme.FontSize(tasteful.SizeHint) * 1.45
+		if hintH < 2*lineH-1 {
+			t.Fatalf("long hint height = %.1f, want two lines (>= %.1f)", hintH, 2*lineH)
+		}
+		_ = longWidth
+	}
+	if shortH := findHintHeight(shortNarrow); shortH <= 0 {
+		t.Fatalf("short hint height = %v", shortH)
+	} else if findHintHeight(narrow) <= shortH {
+		t.Fatalf("long hint (%v) should be taller than the short hint (%v)", findHintHeight(narrow), shortH)
+	}
+	_ = shortSize
+
+	// Wide: the long hint fits on one line, so the field is shorter than at the
+	// narrow width — proving the extra height comes from wrapping, not padding.
+	wide := primitives.Box(long).CrossAlign(primitives.CrossAxisStretch)
+	wideSize := wide.Layout(ctx, geometry.Loose(geometry.Sz(800, geometry.Infinity)))
+	if wideSize.Height >= narrowSize.Height {
+		t.Fatalf("wide height = %v, want < narrow height %v (hint should not wrap wide)", wideSize.Height, narrowSize.Height)
+	}
+
+	// Draw: the narrow render must show both wrapped hint lines (the label line
+	// plus two hint lines — at least three text bands).
+	longBox := primitives.Box(long).CrossAlign(primitives.CrossAxisStretch)
+	r := offscreen.NewRenderer(280, 200, offscreen.WithTheme(theme.AsTheme()))
+	r.Render(longBox)
+	if bands := textBandCount(r.Image()); bands < 3 {
+		t.Fatalf("narrow field drew %d text bands, want >= 3 (label + two wrapped hint lines)", bands)
 	}
 }

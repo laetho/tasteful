@@ -64,6 +64,26 @@ func (p DialogPainter) PaintDialog(canvas widget.Canvas, ps dialog.PaintState) {
 	}
 }
 
+// DialogActionDanger is a Tasteful extension of dialog.Action.Variant: an action
+// drawn in the danger colour to mark a destructive choice (Delete, Discard).
+// The gogpu/ui core dialog has no destructive variant, so the Tasteful painter
+// recognises this value and colours only that action's label.
+const DialogActionDanger uint8 = 200
+
+// defaultDialogDangerColor is the danger label colour used when no theme is set.
+var defaultDialogDangerColor = widget.Hex(0xDC2626)
+
+// actionColor returns the label colour for a dialog action variant.
+func (p DialogPainter) actionColor(variant uint8, fallback widget.Color) widget.Color {
+	if variant != DialogActionDanger {
+		return fallback
+	}
+	if p.Theme == nil {
+		return defaultDialogDangerColor
+	}
+	return p.Theme.Colors.Danger
+}
+
 func (p DialogPainter) paintActions(canvas widget.Canvas, ps dialog.PaintState, colors dialog.DialogColorScheme) {
 	if len(ps.Actions) == 0 {
 		return
@@ -72,7 +92,7 @@ func (p DialogPainter) paintActions(canvas widget.Canvas, ps dialog.PaintState, 
 
 	if len(ps.ActionRects) == len(ps.Actions) {
 		for i, action := range ps.Actions {
-			canvas.DrawText(action.Label, ps.ActionRects[i], p.Theme.FontSize(dialogActionFontSize), actionFg, false, widget.TextAlignCenter)
+			canvas.DrawText(action.Label, ps.ActionRects[i], p.Theme.FontSize(dialogActionFontSize), p.actionColor(action.Variant, actionFg), false, widget.TextAlignCenter)
 		}
 		return
 	}
@@ -84,7 +104,7 @@ func (p DialogPainter) paintActions(canvas widget.Canvas, ps dialog.PaintState, 
 		btnWidth := float32(len(label))*dialogActionCharWidth + dialogActionPaddingX*2
 		x -= btnWidth
 		btnBounds := geometry.NewRect(x, y, btnWidth, dialogActionHeight)
-		canvas.DrawText(label, btnBounds, p.Theme.FontSize(dialogActionFontSize), actionFg, false, widget.TextAlignCenter)
+		canvas.DrawText(label, btnBounds, p.Theme.FontSize(dialogActionFontSize), p.actionColor(ps.Actions[i].Variant, actionFg), false, widget.TextAlignCenter)
 		x -= dialogActionSpacing
 	}
 }

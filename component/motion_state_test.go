@@ -205,6 +205,90 @@ func TestPanelSplitSizeCollapseAnimatesAcrossRebuild(t *testing.T) {
 	}
 }
 
+func TestSegmentedSelectionAnimatesAcrossRebuild(t *testing.T) {
+	m := NewMotionState()
+	theme := tasteful.New()
+	build := func(sel int) *segmentedWidget {
+		w, _ := Segmented(theme, SegmentedItems("A", "B", "C"), SegmentedSelected(sel),
+			SegmentedMotion(m, "seg:x")).(*segmentedWidget)
+		return w
+	}
+	ctx := widget.NewContext()
+
+	// First build settles at 0 (a freshly built control must render settled).
+	build(0).advance(ctx)
+
+	// A rebuild that selects 1 must start partway, not snap to 1.
+	w := build(1)
+	w.advance(ctx)
+	if w.anim <= 0 || w.anim >= 1 {
+		t.Fatalf("selection across rebuild anim = %v, want partway (0<anim<1)", w.anim)
+	}
+	mid := w.anim
+
+	// Rebuild at the same selection: continue from mid, not restart or snap.
+	w2 := build(1)
+	w2.advance(ctx)
+	if w2.anim == mid {
+		t.Fatal("rebuild did not advance the pill")
+	}
+	if w2.anim <= mid {
+		t.Fatalf("rebuild snapped or reset the pill: mid=%v now=%v", mid, w2.anim)
+	}
+	if w2.anim >= 1 {
+		t.Fatal("rebuild jumped to the end in one frame")
+	}
+
+	for range 40 {
+		w2.advance(ctx)
+	}
+	if w2.anim != 1 {
+		t.Fatalf("pill = %v, want 1 after settling", w2.anim)
+	}
+}
+
+func TestSegmentedRebuildSameTargetDoesNotReplay(t *testing.T) {
+	m := NewMotionState()
+	theme := tasteful.New()
+	build := func(sel int) *segmentedWidget {
+		w, _ := Segmented(theme, SegmentedItems("A", "B", "C"), SegmentedSelected(sel),
+			SegmentedMotion(m, "seg:same")).(*segmentedWidget)
+		return w
+	}
+	ctx := widget.NewContext()
+	build(0).advance(ctx)
+
+	scheduled := 0
+	ctx.SetOnScheduleAnimation(func() { scheduled++ })
+	// A rebuild with the same selection must not restart the pill slide.
+	w := build(0)
+	w.advance(ctx)
+	if w.anim != 0 {
+		t.Fatalf("same-target rebuild anim = %v, want 0", w.anim)
+	}
+	if scheduled != 0 {
+		t.Fatalf("same-target rebuild replayed the slide (%d frames scheduled)", scheduled)
+	}
+}
+
+func TestSegmentedMotionReducedMotionSnapsAcrossRebuild(t *testing.T) {
+	m := NewMotionState()
+	theme := reducedTheme()
+	build := func(sel int) *segmentedWidget {
+		w, _ := Segmented(theme, SegmentedItems("A", "B", "C"), SegmentedSelected(sel),
+			SegmentedMotion(m, "seg:rm")).(*segmentedWidget)
+		return w
+	}
+	ctx := widget.NewContext()
+	build(0).advance(ctx)
+
+	w := build(1)
+	w.advance(ctx)
+	if w.anim != 1 {
+		t.Fatalf("reduced-motion rebuild anim = %v, want 1 (snapped)", w.anim)
+	}
+}
+
 func TestMotionStatePruneRemovesUnusedKeys(t *testing.T) {
 	m := NewMotionState()
 	m.BeginBuild()

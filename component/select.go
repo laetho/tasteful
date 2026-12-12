@@ -46,6 +46,7 @@ type selectConfig struct {
 	disabled    bool
 	label       string
 	width       float32
+	widthSet    bool
 	menuWidth   float32
 	maxVisible  int
 }
@@ -97,12 +98,14 @@ func SelectLabel(s string) SelectOption {
 	return func(c *selectConfig) { c.label = s }
 }
 
-// SelectWidth sets the trigger width in logical pixels (default 200). The
-// trigger stretches when the parent imposes a larger minimum width.
+// SelectWidth sets the trigger width in logical pixels. By default the trigger
+// fills the available width (matching TextField); pass this option to pin a
+// fixed width instead. The trigger still clamps to the parent's constraints.
 func SelectWidth(v float32) SelectOption {
 	return func(c *selectConfig) {
 		if v > 0 {
 			c.width = v
+			c.widthSet = true
 		}
 	}
 }
@@ -127,7 +130,7 @@ func SelectMaxVisible(n int) SelectOption {
 }
 
 // Select is a single-choice picker: a form-control trigger (matching TextField
-// and Dropdown height, border, radius, padding and label font) plus a trailing
+// height, border, radius, content inset and label font) plus a trailing
 // chevron, and a [PopupMenu] of options opened on demand.
 //
 // Unlike [tasteful.Dropdown] — which wraps the gogpu/ui core dropdown whose
@@ -258,10 +261,18 @@ func (s *SelectWidget) IsFocusable() bool {
 	return s.IsVisible() && s.IsEnabled() && !s.cfg.disabled
 }
 
-// Layout reports the trigger's preferred footprint: the configured width (and
-// the control height), constrained so it stretches under a wider parent.
+// Layout reports the trigger's footprint. By default it fills the available
+// width like TextField, so a Select sitting in a Field/column aligns with the
+// surrounding inputs; [SelectWidth] pins a fixed width instead.
 func (s *SelectWidget) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
-	return c.Constrain(geometry.Sz(s.cfg.width, selectHeight))
+	width := s.cfg.width
+	if !s.cfg.widthSet {
+		width = c.MaxWidth
+		if width <= 0 || width == geometry.Infinity {
+			width = selectDefaultWidth
+		}
+	}
+	return c.Constrain(geometry.Sz(width, selectHeight))
 }
 
 // Draw paints the trigger: a surface, an input border that highlights on focus
@@ -542,7 +553,7 @@ func optionLabel(op selectEntry) string {
 const (
 	selectHeight             float32 = 48
 	selectDefaultWidth       float32 = 200
-	selectPaddingH           float32 = tasteful.SpaceM // 16, matches Dropdown
+	selectPaddingH           float32 = tasteful.SpaceSM // 12, matches TextField content padding
 	selectFontSize           float32 = tasteful.SizeTitle
 	selectChevronWidth       float32 = 24 // matches Dropdown
 	selectChevronSize        float32 = 5  // matches Dropdown

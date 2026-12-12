@@ -274,3 +274,34 @@ func TestSelectLayoutHeightMatchesControl(t *testing.T) {
 		t.Fatalf("height = %v, want 48 (ControlHeight of Dropdown/TextField)", size.Height)
 	}
 }
+
+// TestSelectFillsColumnByDefault verifies a Select fills the available width when
+// it sits in a tight column (like a Field), so it aligns with the surrounding
+// TextFields; SelectWidth pins a fixed width instead.
+func TestSelectFillsColumnByDefault(t *testing.T) {
+	s := Select(tasteful.New())
+	// A tight column: MinWidth = MaxWidth = 288.
+	size := s.Layout(widget.NewContext(), geometry.Tight(geometry.Sz(288, 200)))
+	if size.Width != 288 {
+		t.Fatalf("width = %v, want 288 (fills the tight column)", size.Width)
+	}
+	// With an explicit SelectWidth the trigger keeps that fixed width when the
+	// parent does not force a minimum (a loose column).
+	pinned := Select(tasteful.New(), SelectWidth(200))
+	size = pinned.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(800, 200)))
+	if size.Width != 200 {
+		t.Fatalf("pinned width = %v, want 200", size.Width)
+	}
+	// In an unbounded (content-sized) context it falls back to the default width,
+	// matching how an unstretched field sizes itself.
+	loose := Select(tasteful.New())
+	size = loose.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(geometry.Infinity, 200)))
+	if size.Width != selectDefaultWidth {
+		t.Fatalf("unbounded width = %v, want %v", size.Width, selectDefaultWidth)
+	}
+	// A bounded loose column still fills the available width (like TextField).
+	size = loose.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(800, 200)))
+	if size.Width != 800 {
+		t.Fatalf("loose bounded width = %v, want 800", size.Width)
+	}
+}

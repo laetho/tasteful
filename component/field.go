@@ -83,7 +83,9 @@ func Field(theme *tasteful.Theme, opts ...FieldOption) *primitives.BoxWidget {
 		if cfg.required {
 			labelParts = append(labelParts, primitives.Text("*").FontSize(theme.FontSize(tasteful.SizeSecondary)).Color(cs.Danger))
 		}
-		children = append(children, primitives.HBox(labelParts...).Gap(2))
+		// SpaceXXS keeps the required marker from crowding the label's last glyph
+		// while staying tight enough not to read as a separate word.
+		children = append(children, primitives.HBox(labelParts...).Gap(tasteful.SpaceXXS))
 	}
 	if cfg.control != nil {
 		children = append(children, cfg.control)

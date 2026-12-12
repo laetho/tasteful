@@ -26,6 +26,11 @@ const leadingIconGap float32 = SpaceS
 // (nav/list items) read in Open WebUI-style UIs. [AlignSet]/[Align] override
 // the label alignment (default: centered).
 //
+// When [Danger] is set the button is rendered with the destructive (danger)
+// palette: the label (and its hover tint) uses the theme's Danger colour for
+// the text variants, and the danger colour is the filled background for
+// Filled/Tonal. Use it for destructive actions such as Delete.
+//
 // If Theme is nil, ButtonPainter falls back to the default Tasteful palette.
 type ButtonPainter struct {
 	Theme *Theme // nil uses the default Tasteful fallback
@@ -40,6 +45,18 @@ type ButtonPainter struct {
 	// otherwise it stays centered (the historical default).
 	AlignSet bool
 	Align    widget.TextAlign
+
+	// Danger renders the button with the destructive colour palette (see the
+	// type comment). It is the documented way to draw a Delete/destructive
+	// action distinctly from a normal button.
+	Danger bool
+}
+
+// WithDanger returns a copy of the painter with the destructive (danger)
+// palette enabled, for actions like Delete.
+func (p ButtonPainter) WithDanger() ButtonPainter {
+	p.Danger = true
+	return p
 }
 
 // WithLeadingIcon returns a copy of the painter with a leading icon. Setting an
@@ -68,7 +85,7 @@ func (p ButtonPainter) resolveColors() button.ButtonColorScheme {
 		return defaultColors
 	}
 	c := p.Theme.Colors
-	return button.ButtonColorScheme{
+	scheme := button.ButtonColorScheme{
 		FilledBg:       c.Accent,
 		FilledFg:       c.AccentText,
 		OutlinedBorder: c.InputBorder,
@@ -80,6 +97,14 @@ func (p ButtonPainter) resolveColors() button.ButtonColorScheme {
 		DisabledFg:     c.Text.WithAlpha(OpacityDisabledFg),
 		FocusRing:      c.Accent.WithAlpha(OpacityFocusRing),
 	}
+	if p.Danger {
+		scheme.FilledBg = c.Danger
+		scheme.FilledFg = c.DangerBg // text on the danger fill uses the tinted bg for a readable contrast
+		scheme.TextBgHover = c.DangerBg
+		scheme.Primary = c.Danger
+		scheme.FocusRing = c.Danger.WithAlpha(OpacityFocusRing)
+	}
+	return scheme
 }
 
 // PaintButton renders a button according to the Tasteful design language.

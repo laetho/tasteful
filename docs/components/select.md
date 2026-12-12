@@ -19,7 +19,7 @@ A single-choice picker with a form-control trigger and a popup menu of options.
 | `onChange` | `any` | yes | Callback invoked with the new value on selection. |
 | `placeholder` | `string` | yes | Text shown while nothing is selected. |
 | `selected` | `string` | yes | Value of the selected option (app-owned; empty shows the placeholder). |
-| `width` | `number` | yes | Trigger width in logical pixels (default 200). |
+| `width` | `number` | yes | Trigger width in logical pixels; by default the trigger fills the available width like TextField (keep this to pin a fixed width). |
 
 ## Usage
 

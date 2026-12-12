@@ -380,6 +380,14 @@ Worked around in Tasteful; worth reporting upstream:
 
 - `scrollview` draws the scrollbar inside the viewport without reserving
   space, and handles scrollbar hits before content.
+- `textfield` scrolls its content horizontally via an internal `scrollOffsetX`
+  whenever the value overflows the visible width (`ensureCursorVisible`), even
+  when the field is not focused. So in a snapshot/static render a long value
+  (e.g. a description) starts further left than a short one (e.g. a name), and
+  the leading characters can be clipped. Tasteful's padding is constant
+  (`SpaceSM`), so the offset is purely core behaviour worth reporting upstream:
+  an unfocused field should keep `scrollOffsetX` at 0 and only scroll after the
+  user focuses and moves the caret.
 - `splitview` enforces `MinFirst`/`MinSecond` only while dragging, and its
   collapsed state is widget-local.
 - `chip` estimates label width from byte length. Tasteful's `ChipPainter`
@@ -389,3 +397,12 @@ Worked around in Tasteful; worth reporting upstream:
   hook. Skipped here; would need an upstream `MeasureLabel` metric (or a
   `TextMeasurer`) to fix, then `ChipPainter` could use the shared
   `withMetrics` canvas.
+- `popover.Tooltip` lays out and draws its trigger but never calls `SetBounds`
+  on it (v0.1.55): `Tooltip.Layout` returns `LayoutChild(trigger, …)` and
+  `Tooltip.Draw` calls `trigger.Draw`, but neither sets the trigger's bounds, so
+  a Tooltip-wrapped trigger renders with a zero/stale bounds rect and silently
+  disappears (the header "+" / New-chat button). Tasteful's `component.Tooltip`
+  now returns a `TooltipWidget` wrapper that measures through the core tooltip
+  and positions the trigger at its own bounds in `SetBounds`, keeping hover,
+  overlay anchoring, a11y and events working. Upstream, `Tooltip.Layout` should
+  set the trigger's (and its own) bounds.

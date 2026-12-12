@@ -303,6 +303,8 @@ Docs: {
 		summary: "A single-select control that switches between a few views."
 		sections: [
 			{heading: "Usage", body: "Use arrows to move the selection when focused. Keep segment labels to a single word."},
+			{heading: "Nested levels", body: "For a two-level choice such as a grouped settings sub-navigation, stack a primary Segmented with a second Segmented beneath it. `SegmentedSize(SegmentedSizeSmall)` and `SegmentedQuiet(true)` make the lower level read as a subordinate second level while keeping the accent pill on the active choice."},
+			{heading: "Motion", body: "Pass `SegmentedMotion(state, key)` with an app-owned `MotionState` so the pill slide survives widget-tree rebuilds: a rebuilt control resumes the slide instead of starting settled at the new selection. Use a stable key (e.g. `settings:group`); `reducedMotion` still snaps."},
 		]
 	}
 	select: #DocBlock & {

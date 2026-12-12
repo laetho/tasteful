@@ -54,6 +54,17 @@ func ButtonAligned(theme *tasteful.Theme, align widget.TextAlign, opts ...button
 	return button.New(opts...)
 }
 
+// ButtonDanger creates a destructive button styled with the Tasteful danger
+// palette (the theme's Danger colour for the label and its hover tint, and the
+// danger fill for Filled/Tonal). It reads distinctly from a normal button, so
+// it is the documented way to draw a Delete/destructive action. It takes the
+// same options as [Button]; a PainterOpt in opts overrides the danger painter.
+func ButtonDanger(theme *tasteful.Theme, opts ...button.Option) *button.Widget {
+	painter := tasteful.ButtonPainter{Theme: theme}.WithDanger()
+	opts = append([]button.Option{button.PainterOpt(painter)}, opts...)
+	return button.New(opts...)
+}
+
 // Checkbox creates a checkbox styled with the Tasteful design language.
 //
 // theme may be nil to use the default (light) Tasteful palette. The

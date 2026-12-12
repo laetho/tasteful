@@ -68,6 +68,7 @@ type motionEntry struct {
 	kind  motionKind
 	fade  colorFadeState
 	ratio ratioState
+	pill  segmentedState
 }
 
 // motionKind distinguishes the transition flavour a key is used for.
@@ -76,6 +77,7 @@ type motionKind int
 const (
 	motionColor motionKind = iota
 	motionRatio
+	motionSegmented
 )
 
 // Entry returns (creating if needed) the entry for key and records that the key
@@ -135,6 +137,14 @@ type ratioState struct {
 	animating     bool    // a collapse/expand transition is still easing
 	from, to      float32 // the ratio range the current transition spans
 	t             float32 // transition progress, 0..1
+}
+
+// segmentedState is the persisted position of a [Segmented] pill, in segment
+// index space. It lets a rebuilt control continue a pill slide instead of
+// starting settled at the new selection.
+type segmentedState struct {
+	init bool    // the pill has been seeded from a first animation pass
+	anim float32 // the pill's current position, in segment index space
 }
 
 // resolveFade eases a colour fade toward target over [tasteful.MotionFast] with
