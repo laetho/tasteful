@@ -39,6 +39,10 @@ const (
 	SizeDialogTitle float32 = 18
 	// SizeHeading is the size of page-level headings.
 	SizeHeading float32 = 20
+	// SizePageTitle is the size of page-header titles. It is one step above
+	// [SizeHeading] so a page title visually balances the trailing header
+	// actions; pair it with a compact (small) action button.
+	SizePageTitle float32 = 24
 )
 
 // EyebrowTracking is the letter spacing applied to eyebrow labels, in pixels.

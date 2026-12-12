@@ -178,10 +178,11 @@ func layoutSplit(p *PanelSplitWidget, w float32) {
 }
 
 // settleSplit keeps laying out a PanelSplit until its collapse/expand
-// animation finishes (each call advances one MotionMedium frame).
+// animation finishes (each call advances one MotionMedium frame). It works for
+// both the widget-local and the MotionState-backed animation state.
 func settleSplit(p *PanelSplitWidget, w float32) {
 	p.Layout(widget.NewContext(), geometry.Tight(geometry.Sz(w, 600)))
-	for i := 0; i < 60 && p.animating; i++ {
+	for i := 0; i < 60 && p.ratioState().animating; i++ {
 		p.Layout(widget.NewContext(), geometry.Tight(geometry.Sz(w, 600)))
 	}
 }

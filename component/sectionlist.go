@@ -1,6 +1,8 @@
 package component
 
 import (
+	"strconv"
+
 	"github.com/gogpu/ui/a11y"
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
@@ -35,6 +37,7 @@ type sectionListConfig struct {
 	onChange  func(int)
 	disabled  bool
 	a11yLabel string
+	motion    *MotionState
 }
 
 // SectionListOption configures a [SectionList].
@@ -66,6 +69,15 @@ func SectionListLabel(s string) SectionListOption {
 	return func(c *sectionListConfig) { c.a11yLabel = s }
 }
 
+// SectionListMotion gives the list an app-owned [MotionState] that outlives
+// widget rebuilds. Each row then keys its selection fade by its label, so an app
+// that rebuilds the whole tree on every state change continues the fade instead
+// of restarting it settled. Pass the same state to the [SideNavMotion] and
+// [PanelSplitMotion] options so all of the app's transitions share one state.
+func SectionListMotion(state *MotionState) SectionListOption {
+	return func(c *sectionListConfig) { c.motion = state }
+}
+
 // SectionList is a vertical single-choice list for settings-style screens with
 // many sections. Each row can carry an optional group heading; the selected row
 // is highlighted and the list reports itself as a radio group to assistive
@@ -93,10 +105,27 @@ func SectionList(theme *tasteful.Theme, opts ...SectionListOption) *SectionListW
 	s.rowFades = make([]colorFade, len(cfg.items))
 	for i := range s.rowFades {
 		s.rowFades[i].theme = theme
+		if cfg.motion != nil {
+			s.rowFades[i].state = cfg.motion
+			s.rowFades[i].key = sectionRowKey(cfg.items[i], i)
+			// Mark the key as part of this build so the entry is pruned only
+			// once the row is removed from the tree, not when it stops redrawing.
+			cfg.motion.Entry(s.rowFades[i].key)
+		}
 	}
 	s.SetVisible(true)
 	s.SetEnabled(true)
 	return s
+}
+
+// sectionRowKey returns a stable key for a section row's selection fade: the
+// row label, falling back to its index when the label is empty. The label keeps
+// the fade keyed across rebuilds even when rows are reordered.
+func sectionRowKey(item SectionItem, index int) string {
+	if item.Label != "" {
+		return "sec:" + item.Label
+	}
+	return "sec:" + strconv.Itoa(index)
 }
 
 // SectionListWidget is the [SectionList] implementation.

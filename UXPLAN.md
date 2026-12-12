@@ -189,14 +189,14 @@ Items from the 420px light / 660px dark review, all fixed in the working tree:
       [gogpu/ui#283](https://github.com/gogpu/ui/issues/283) proposes
       layout-time text measurement. Bump gogpu/ui once they land.
 
-- [ ] **PageHeader title is too small for its actions.** The title is
-      `SizeHeading` (20, bold) and the subtitle `SizeSecondary` (12), but the
-      actions are medium buttons (40px tall, 14px labels), so the buttons
-      outweigh the title. Options: a larger page-title step (e.g. a 24 or 28
-      `SizePageTitle` token in typography.go + cues/tokens.cue), a 13px
-      (`SizeBody`) subtitle, and/or default header actions to small buttons
-      (32px, `ControlHeight`). Keep title and actions vertically centred on
-      one row; check dramallama's pages and the narrow demo render.
+- [x] **PageHeader title is too small for its actions.** The title is
+      `SizePageTitle` (24, bold) and the subtitle `SizeBody` (13), and header
+      actions are small buttons (32px, `ControlHeight`), so the title now
+      balances the actions. Added `SizePageTitle` to typography.go +
+      cues/tokens.cue, scaled through `Theme.FontSize`; dramallama's page-header
+      action buttons (pages.go, harnesspages.go, terminal.go) and the demo card
+      use `button.SizeOpt(button.Small)`. Title and actions stay vertically
+      centred on one row; narrow demo render still wraps below the title.
 
 ## P2 — Layout primitives for app shells
 
@@ -292,6 +292,18 @@ setting, and fade hover/selection for Tasteful-owned widgets.
 - [x] **PanelSplit** collapse/expand animates the sized pane between widths over
       `Motion.Medium`; the size signal still ends at the right value and divider
       drags snap (they do not animate).
+- [x] **Rebuild-surviving transitions** (`component/motion_state.go`): an
+      app-owned `component.MotionState` holds in-flight fades and panel-collapse
+      ratios keyed by a stable id (`SideNavMotion`, `SectionListMotion`,
+      `PanelSplitMotion`/`PanelSplitKey`). Widgets built with a state that
+      already has an entry continue that transition instead of starting settled,
+      so a full widget-tree rebuild on every state change (as Dramallama does)
+      no longer cancels the nav/section/panel-collapse animations. Entry
+      lifetime is tied to tree membership: keys are marked when a widget is
+      built (BeginBuild marks the newest build), and the app prunes only right
+      after a rebuild, so a retained renderer that skips redrawing an unchanged
+      widget never prunes a live fade. Frames are scheduled only while something
+      is animating. Without a state, behaviour is unchanged.
 - [ ] **ChipGroup** selection change is skipped: the core chip gives its painter
       only a `Selected` bool with no animation progress, so Tasteful cannot fade
       it without hacking the core chip. Tracked as the upstream proposal below.

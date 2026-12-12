@@ -1,6 +1,6 @@
 # Page Header
 
-A bold title, wrapped subtitle, right-aligned actions, and an optional below slot on one baseline.
+A bold page-title, wrapped subtitle, right-aligned actions, and an optional below slot on one baseline.
 
 **Painter:** `component.PageHeader (composition)`
 
@@ -12,9 +12,9 @@ A bold title, wrapped subtitle, right-aligned actions, and an optional below slo
 | --- | --- | --- | --- |
 | `gap` | `number` | yes | Vertical spacing between rows (default 8). |
 | `subtitle` | `string` | yes | Secondary subtitle that wraps to the available width. |
-| `title` | `string` | no | Page title, rendered bold at the heading size. |
+| `title` | `string` | no | Page title, rendered bold at the page-title size. |
 
 ## Usage
 
-Place it at the top of a page. Actions wrap below the title at narrow widths instead of crowding it; the below slot holds tabs or a chip group.
+Place it at the top of a page. Actions wrap below the title at narrow widths instead of crowding it; the below slot holds tabs or a chip group. Header actions: small buttons — use a compact (small) button so it reads as a secondary row against the larger page title.
 

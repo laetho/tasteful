@@ -144,6 +144,18 @@ func (n *NavItemWidget) SetIconOnly(v bool) {
 	n.MarkNeedsLayout()
 }
 
+// setMotion keys the item's selection fade in the shared motion state by its
+// label and marks it as part of the build, so the fade continues across a tree
+// rebuild and is not pruned while the item is in the tree. It is invoked by
+// [SideNav] (and [NavGroup]) via [SideNavMotion].
+func (n *NavItemWidget) setMotion(state *MotionState) {
+	n.bg.state = state
+	n.bg.key = "nav:" + n.label
+	if state != nil {
+		state.Entry(n.bg.key)
+	}
+}
+
 // label interacts with [SetIconOnly] via the accessibility label.
 func (n *NavItemWidget) accessibilityLabel() string {
 	if n.cfg.a11yLabel != "" {
@@ -426,6 +438,16 @@ func (g *NavGroupWidget) SetIconOnly(v bool) {
 	}
 }
 
+// setMotion forwards the shared motion state to every item in the group, so a
+// NavItem's selection fade is keyed by its label and survives tree rebuilds.
+func (g *NavGroupWidget) setMotion(state *MotionState) {
+	for _, it := range g.cfg.items {
+		if setter, ok := it.(interface{ setMotion(*MotionState) }); ok {
+			setter.setMotion(state)
+		}
+	}
+}
+
 // Items returns the group's items.
 func (g *NavGroupWidget) Items() []widget.Widget { return g.cfg.items }
 
@@ -502,6 +524,7 @@ type sideNavConfig struct {
 	collapsed bool
 	gap       float32
 	padding   float32
+	motion    *MotionState
 }
 
 // SideNavOption configures a [SideNav].
@@ -537,6 +560,15 @@ func SideNavPadding(v float32) SideNavOption {
 	}
 }
 
+// SideNavMotion gives the nav an app-owned [MotionState] that outlives widget
+// rebuilds. Each [NavItem] then keys its selection fade by its label, so an app
+// that rebuilds the whole tree on every state change continues the fade instead
+// of restarting it settled. Pass the same state to the [SectionListMotion] and
+// [PanelSplitMotion] options so all of the app's transitions share one state.
+func SideNavMotion(state *MotionState) SideNavOption {
+	return func(c *sideNavConfig) { c.motion = state }
+}
+
 // SideNav is the app-shell sidebar navigation container. It stacks [NavItem]s
 // and [NavGroup]s and supports a collapsed icon rail mode driven by an external
 // bool ([SideNavCollapsed]).
@@ -559,6 +591,9 @@ func SideNav(theme *tasteful.Theme, opts ...SideNavOption) *SideNavWidget {
 		s.box = s.box.Width(navCollapsedWidth)
 	}
 	s.applyCollapsed(s.cfg.collapsed)
+	if s.cfg.motion != nil {
+		s.applyMotion(s.cfg.motion)
+	}
 	s.SetVisible(true)
 	s.SetEnabled(true)
 	s.AddChild(s.box)
@@ -579,6 +614,17 @@ func (s *SideNavWidget) applyCollapsed(v bool) {
 	for _, it := range s.cfg.items {
 		if setter, ok := it.(interface{ SetIconOnly(bool) }); ok {
 			setter.SetIconOnly(v)
+		}
+	}
+}
+
+// applyMotion hands the shared motion state to every nav item, so each item's
+// selection fade is keyed by its label and survives tree rebuilds. Groups
+// forward to their items.
+func (s *SideNavWidget) applyMotion(state *MotionState) {
+	for _, it := range s.cfg.items {
+		if setter, ok := it.(interface{ setMotion(*MotionState) }); ok {
+			setter.setMotion(state)
 		}
 	}
 }

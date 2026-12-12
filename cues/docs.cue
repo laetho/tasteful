@@ -194,9 +194,9 @@ Docs: {
 	}
 	pageheader: #DocBlock & {
 		title:   "Page Header"
-		summary: "A bold title, wrapped subtitle, right-aligned actions, and an optional below slot on one baseline."
+		summary: "A bold page-title, wrapped subtitle, right-aligned actions, and an optional below slot on one baseline."
 		sections: [
-			{heading: "Usage", body: "Place it at the top of a page. Actions wrap below the title at narrow widths instead of crowding it; the below slot holds tabs or a chip group."},
+			{heading: "Usage", body: "Place it at the top of a page. Actions wrap below the title at narrow widths instead of crowding it; the below slot holds tabs or a chip group. Header actions: small buttons — use a compact (small) button so it reads as a secondary row against the larger page title."},
 		]
 	}
 	pagination: #DocBlock & {

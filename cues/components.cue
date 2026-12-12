@@ -704,6 +704,16 @@ Components: {
 				optional:    true
 				description: "Signal driving the sized pane to zero width; kept across tree rebuilds."
 			}
+			motion: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Shared motion state that lets the collapse/expand animation survive full widget-tree rebuilds."
+			}
+			key: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Stable key for the split's motion entry, so the rail and a side panel do not share one."
+			}
 		}
 	}
 	pageheader: #Component & {
@@ -715,7 +725,7 @@ Components: {
 			title: #Prop & {
 				type:        "string"
 				optional:    false
-				description: "Page title, rendered bold at the heading size."
+				description: "Page title, rendered bold at the page-title size."
 			}
 			subtitle: #Prop & {
 				type:        "string"
@@ -931,6 +941,11 @@ Components: {
 				optional:    true
 				description: "Disables interaction and dims the list."
 			}
+			motion: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Shared motion state that lets the selection fade survive full widget-tree rebuilds."
+			}
 		}
 	}
 	segmented: #Component & {
@@ -976,6 +991,11 @@ Components: {
 				type:        "number"
 				optional:    true
 				description: "Vertical spacing between items/groups (default 4)."
+			}
+			motion: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Shared motion state that lets each item's selection fade survive full widget-tree rebuilds."
 			}
 		}
 	}

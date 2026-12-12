@@ -63,10 +63,16 @@ func PageHeaderGap(v float32) PageHeaderOption {
 	}
 }
 
-// PageHeader is the Tasteful page header: a bold title, an optional secondary
-// subtitle that wraps, right-aligned trailing actions that wrap below at narrow
-// widths, and an optional below slot (tabs or a chip group) on one consistent
-// baseline.
+// PageHeader is the Tasteful page header: a bold title at the page-title size,
+// an optional secondary subtitle that wraps, right-aligned trailing actions
+// that wrap below at narrow widths, and an optional below slot (tabs or a chip
+// group) on one consistent baseline.
+//
+// The title sits above the body text so it can balance the header actions
+// rather than being outweighed by them. Header actions should therefore use
+// compact (small) buttons — e.g. `button.SizeOpt(button.Small)` — which sit at
+// the standard control height and read as a secondary row against the larger
+// title.
 //
 //	component.PageHeader(theme,
 //		component.PageHeaderTitle("Models"),
@@ -114,10 +120,10 @@ func (p *PageHeaderWidget) Layout(ctx widget.Context, c geometry.Constraints) ge
 	}
 	gap := p.cfg.gap
 
-	title := richWrappedText(p.theme, p.cfg.title, tasteful.SizeHeading, p.cs.Text, true)
+	title := richWrappedText(p.theme, p.cfg.title, p.theme.FontSize(tasteful.SizePageTitle), p.cs.Text, true)
 	var subtitle widget.Widget
 	if p.cfg.subtitle != "" {
-		subtitle = richWrappedText(p.theme, p.cfg.subtitle, tasteful.SizeSecondary, p.cs.TextSecondary, false)
+		subtitle = richWrappedText(p.theme, p.cfg.subtitle, p.theme.FontSize(tasteful.SizeBody), p.cs.TextSecondary, false)
 	}
 
 	// Measure the text column at the full width (this is the widest it can be).

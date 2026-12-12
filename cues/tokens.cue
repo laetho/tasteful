@@ -212,6 +212,7 @@ Tokens: {
 			panelTitle: #Size & {name: "panelTitle", value: 16, description: "Side-panel titles (and the button large step)."}
 			dialogTitle: #Size & {name: "dialogTitle", value: 18, description: "Modal dialogue titles."}
 			heading:    #Size & {name: "heading", value: 20, description: "Page-level headings."}
+			pageTitle:  #Size & {name: "pageTitle", value: 24, description: "Page-header titles, one step above heading so a title balances the header actions; pair with a compact action button."}
 		}
 		eyebrowTracking: 0.4
 		disabledOpacity: 0.4

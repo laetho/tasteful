@@ -34,6 +34,8 @@ type panelSplitConfig struct {
 	minSecond     float32
 	divider       float32
 	collapsed     state.Signal[bool]
+	motion        *MotionState
+	key           string
 }
 
 // PanelSplitOption configures a [PanelSplit].
@@ -92,6 +94,24 @@ func PanelSplitCollapsed(sig state.Signal[bool]) PanelSplitOption {
 	return func(c *panelSplitConfig) { c.collapsed = sig }
 }
 
+// PanelSplitMotion gives the split an app-owned [MotionState] that outlives
+// widget rebuilds, so a collapse/expand (via [PanelSplitCollapsed] or the sized
+// panel's width signal) continues its animation instead of starting settled.
+// The state is keyed by the [PanelSplitKey]; pass a distinct key per split so
+// the rail and a side panel do not share an entry. Pass the same state to the
+// [SideNavMotion] and [SectionListMotion] options so all of the app's
+// transitions share one state.
+func PanelSplitMotion(state *MotionState) PanelSplitOption {
+	return func(c *panelSplitConfig) { c.motion = state }
+}
+
+// PanelSplitKey sets the stable key the split's motion entry is stored under
+// when [PanelSplitMotion] is used. It defaults to "panel"; an app with more than
+// one split must give each a distinct key (for example "rail" and "panel").
+func PanelSplitKey(key string) PanelSplitOption {
+	return func(c *panelSplitConfig) { c.key = key }
+}
+
 // PanelSplit divides its space between two panels with a draggable divider,
 // keeping one panel at a fixed pixel size — the app-shell layout for a sidebar
 // beside content, or content beside an inspector. Unlike a ratio-based
@@ -107,7 +127,7 @@ func PanelSplitCollapsed(sig state.Signal[bool]) PanelSplitOption {
 //		component.PanelSplitMinSecond(480),
 //	)
 func PanelSplit(theme *tasteful.Theme, opts ...PanelSplitOption) *PanelSplitWidget {
-	cfg := panelSplitConfig{divider: panelSplitDivider}
+	cfg := panelSplitConfig{divider: panelSplitDivider, key: "panel"}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -132,6 +152,11 @@ func PanelSplit(theme *tasteful.Theme, opts ...PanelSplitOption) *PanelSplitWidg
 	p.SetVisible(true)
 	p.SetEnabled(true)
 	p.AddChild(p.split)
+	if p.cfg.motion != nil {
+		// Mark the panel key as part of this build so the collapse/expand entry
+		// is pruned only once the split is removed from the tree.
+		p.cfg.motion.Entry(p.cfg.key)
+	}
 	return p
 }
 
@@ -145,20 +170,30 @@ type PanelSplitWidget struct {
 	total float32 // panel space (extent minus divider) at the last layout
 	theme *tasteful.Theme
 
-	// displayRatio is the ratio actually applied to the split. It eases toward
-	// the resolved target over the theme's Medium duration so a collapse/expand
-	// animates the sized pane between widths, while the underlying size signal
-	// is left untouched so it still ends at the right value. Window-resize and
-	// direct size-signal changes snap (keeping the sized pane at its pixel
-	// size); divider drags set noAnimate and snap instead.
-	displayRatio  float32
-	ratioInit     bool // displayRatio has been seeded from the first layout
-	noAnimate     bool // set while the user is dragging the divider
-	lastCollapsed bool // the collapsed state displayRatio is settled toward
-	animating     bool // a collapse/expand transition is still easing
-	animFrom      float32
-	animTo        float32
-	animT         float32
+	// displayRatio eases toward the resolved target over the theme's Medium
+	// duration so a collapse/expand animates the sized pane between widths,
+	// while the underlying size signal is left untouched so it still ends at
+	// the right value. A collapse/expand (a toggle of the collapse signal, or a
+	// change to the sized panel's pixel size) animates; window-resize (the size
+	// signal unchanged, only the total extent changing) and reduced motion snap,
+	// and a divider drag sets noAnimate so it tracks the cursor instead of
+	// easing. The animation state is stored in a [ratioState] that lives either
+	// widget-locally or in a [MotionState] ([PanelSplitMotion]), so it survives
+	// tree rebuilds.
+	noAnimate bool       // set while the user is dragging the divider
+	local     ratioState // holds the animation state when motion == nil
+}
+
+// ratioState returns the animation state this split uses, reading (and marking)
+// the entry in the shared motion state when one is configured, else the local
+// one.
+func (p *PanelSplitWidget) ratioState() *ratioState {
+	if p.cfg.motion != nil {
+		e := p.cfg.motion.Entry(p.cfg.key)
+		e.kind = motionRatio
+		return &e.ratio
+	}
+	return &p.local
 }
 
 // Split returns the underlying core split view.
@@ -214,36 +249,48 @@ func (p *PanelSplitWidget) Layout(ctx widget.Context, c geometry.Constraints) ge
 	}
 	if total := extent - p.cfg.divider; total > 0 && extent < geometry.Infinity {
 		p.total = total
+		rs := p.ratioState()
 		curCollapsed := p.collapsed()
+		curSize := p.cfg.size.Get()
 		target := p.resolveRatio(total)
 
 		switch {
-		case !p.ratioInit:
-			// A freshly rebuilt widget must land on its final state.
-			p.displayRatio = target
-			p.ratioInit = true
-			p.animating = false
+		case !rs.init:
+			// A freshly built widget must land on its final state.
+			rs.display = target
+			rs.init = true
+			rs.animating = false
 		case p.noAnimate || reducedMotion(p.theme):
 			// An active drag and reduced motion both jump straight to target.
-			p.displayRatio = target
-			p.animating = false
-		case curCollapsed != p.lastCollapsed:
+			rs.display = target
+			rs.animating = false
+		case curCollapsed != rs.lastCollapsed:
 			// A collapse/expand toggle animates the pane between widths.
-			p.animating = true
-			p.animFrom = p.displayRatio
-			p.animTo = target
-			p.animT = 0
+			rs.animating = true
+			rs.from = rs.display
+			rs.to = target
+			rs.t = 0
+		case curSize != rs.lastSize:
+			// A change to the sized panel's pixel size (a rail/panel collapse
+			// or an explicit resize) animates too; only a window resize (the
+			// size unchanged but the total extent changing) snaps, so the sized
+			// panel keeps its pixel size.
+			rs.animating = true
+			rs.from = rs.display
+			rs.to = target
+			rs.t = 0
 		}
 
-		if p.animating {
-			p.animating = p.easeRatio(ctx)
-		} else if p.displayRatio != target {
-			p.displayRatio = target
+		if rs.animating {
+			rs.animating = p.easeRatio(rs, ctx)
+		} else if rs.display != target {
+			rs.display = target
 		}
-		p.lastCollapsed = curCollapsed
+		rs.lastCollapsed = curCollapsed
+		rs.lastSize = curSize
 
-		if p.ratio.Get() != p.displayRatio {
-			p.ratio.Set(p.displayRatio)
+		if p.ratio.Get() != rs.display {
+			p.ratio.Set(rs.display)
 		}
 	}
 	size := widget.LayoutChild(p.split, ctx, c)
@@ -256,18 +303,18 @@ func (p *PanelSplitWidget) Layout(ctx widget.Context, c geometry.Constraints) ge
 // set when the toggle began. It reports whether the transition is still
 // running. Window-resize and drag changes snap instead (target == displayRatio
 // is handled by the caller).
-func (p *PanelSplitWidget) easeRatio(ctx widget.Context) bool {
+func (p *PanelSplitWidget) easeRatio(rs *ratioState, ctx widget.Context) bool {
 	m := motionOf(p.theme)
 	dt := float32(ctx.DeltaTime().Seconds())
 	if dt <= 0 {
 		dt = 1.0 / 60.0
 	}
-	p.animT += dt / float32(m.Medium.Seconds())
-	if p.animT >= 1 {
-		p.displayRatio = p.animTo
+	rs.t += dt / float32(m.Medium.Seconds())
+	if rs.t >= 1 {
+		rs.display = rs.to
 		return false
 	}
-	p.displayRatio = p.animFrom + (p.animTo-p.animFrom)*m.Standard(p.animT)
+	rs.display = rs.from + (rs.to-rs.from)*m.Standard(rs.t)
 	p.schedule(ctx)
 	p.MarkNeedsLayout()
 	return true

@@ -724,8 +724,8 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 				component.PageHeaderTitle("Models"),
 				component.PageHeaderSubtitle("Prompts and parameters for your agents."),
 				component.PageHeaderActions(
-					component.Button(theme, button.TextOpt("New"), button.VariantOpt(button.Filled)),
-					component.Button(theme, button.TextOpt("Export"), button.VariantOpt(button.TextOnly)),
+					component.Button(theme, button.TextOpt("New"), button.VariantOpt(button.Filled), button.SizeOpt(button.Small)),
+					component.Button(theme, button.TextOpt("Export"), button.VariantOpt(button.TextOnly), button.SizeOpt(button.Small)),
 				),
 				component.PageHeaderBelow(component.ChipGroup(theme,
 					component.ChipGroupItems("All", "Running", "Queued", "Completed", "Failed"),

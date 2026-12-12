@@ -112,6 +112,7 @@ Font family `Assistant`, base size 13px.
 | `eyebrow` | 10px | Uppercase section label. |
 | `heading` | 20px | Page-level headings. |
 | `hint` | 11px | Helper and hint text. |
+| `pageTitle` | 24px | Page-header titles, one step above heading so a title balances the header actions; pair with a compact action button. |
 | `panelTitle` | 16px | Side-panel titles (and the button large step). |
 | `secondary` | 12px | Secondary body text. |
 | `title` | 14px | Card and section titles. |
