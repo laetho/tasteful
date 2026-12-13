@@ -182,10 +182,14 @@ func layoutSplit(p *PanelSplitWidget, w float32) {
 // both the widget-local and the MotionState-backed animation state.
 func settleSplit(p *PanelSplitWidget, w float32) {
 	p.Layout(widget.NewContext(), geometry.Tight(geometry.Sz(w, 600)))
-	for i := 0; i < 60 && p.ratioState().animating; i++ {
+	for i := 0; i < 200; i++ {
 		p.Layout(widget.NewContext(), geometry.Tight(geometry.Sz(w, 600)))
 	}
 }
+
+// panePixel returns the displayed width of a PanelSplit's pane i (the size it
+// actually occupies after layout), for asserting the constraint solver output.
+func panePixel(p *PanelSplitWidget, i int) float32 { return p.PaneBounds(i).Width() }
 
 func TestPanelSplitKeepsPixelSize(t *testing.T) {
 	size := state.NewSignal[float32](250)
@@ -193,23 +197,24 @@ func TestPanelSplitKeepsPixelSize(t *testing.T) {
 		PanelSplitSize(size), PanelSplitMinFirst(200), PanelSplitMinSecond(300))
 	for _, w := range []float32{1000, 2000, 800} {
 		layoutSplit(p, w)
-		if got := p.ratio.Get() * (w - panelSplitDivider); got < 249.9 || got > 250.1 {
+		if got := panePixel(p, 0); got < 249.9 || got > 250.1 {
 			t.Fatalf("width %v: first panel = %v, want 250", w, got)
 		}
 	}
 	// Minimums hold at layout time, not only while dragging.
 	layoutSplit(p, 520)
-	if got := p.ratio.Get() * (520 - panelSplitDivider); got < 213.9 || got > 214.1 {
+	if got := panePixel(p, 0); got < 213.9 || got > 214.1 {
 		t.Fatalf("narrow: first panel = %v, want 214 (second keeps its 300 minimum)", got)
 	}
-	// When both minimums cannot fit, the first panel's minimum wins.
+	// When both minimums cannot fit, the sized pane is clamped to its own
+	// minimum on display; the size signal keeps the raw value.
 	layoutSplit(p, 400)
-	if got := p.ratio.Get() * (400 - panelSplitDivider); got < 199.9 || got > 200.1 {
+	if got := panePixel(p, 0); got < 199.9 || got > 200.1 {
 		t.Fatalf("too narrow: first panel = %v, want its 200 minimum", got)
 	}
 	size.Set(50)
 	layoutSplit(p, 1000)
-	if got := p.ratio.Get() * (1000 - panelSplitDivider); got < 199.9 {
+	if got := panePixel(p, 0); got < 199.9 {
 		t.Fatalf("first panel %v below its 200 minimum", got)
 	}
 }
@@ -219,20 +224,26 @@ func TestPanelSplitSizedSecond(t *testing.T) {
 	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
 		PanelSplitSize(size), PanelSplitSizeSecond())
 	layoutSplit(p, 1206)
-	if got := (1 - p.ratio.Get()) * 1200; got < 299.9 || got > 300.1 {
+	if got := panePixel(p, 1); got < 299.9 || got > 300.1 {
 		t.Fatalf("second panel = %v, want 300", got)
 	}
 }
 
-// TestPanelSplitSizedSecondFirstMinWins checks the "first panel's minimum
-// wins" rule also holds when the second panel is the sized one.
-func TestPanelSplitSizedSecondFirstMinWins(t *testing.T) {
+// TestPanelSplitSizedSecondFlexMinIsLast checks the precedence documented for
+// [Panes]: the sized pane is shrunk toward its minimum before the flexible pane
+// falls below its own minimum. Here the flexible (first) pane cannot keep its
+// 360 minimum, so the sized (second) pane drops to its 260 minimum and the
+// flexible pane takes the remainder (240).
+func TestPanelSplitSizedSecondFlexMinIsLast(t *testing.T) {
 	size := state.NewSignal[float32](300)
 	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
 		PanelSplitSize(size), PanelSplitSizeSecond(), PanelSplitMinFirst(360), PanelSplitMinSecond(260))
 	layoutSplit(p, 506) // 500 of panel space: cannot fit 360 + 260.
-	if got := p.ratio.Get() * 500; got < 359.9 || got > 360.1 {
-		t.Fatalf("too narrow: first panel = %v, want its 360 minimum", got)
+	if got := panePixel(p, 1); got < 259.9 || got > 260.1 {
+		t.Fatalf("too narrow: sized second = %v, want its 260 minimum", got)
+	}
+	if got := panePixel(p, 0); got != 240 {
+		t.Fatalf("flexible first = %v, want 240 (below its 360 minimum)", got)
 	}
 }
 
@@ -258,19 +269,19 @@ func TestPanelSplitCollapsed(t *testing.T) {
 		PanelSplitSize(size), PanelSplitMinFirst(200), PanelSplitMinSecond(100),
 		PanelSplitCollapsed(collapsed))
 	layoutSplit(p, 1000)
-	if got := p.ratio.Get() * (1000 - panelSplitDivider); got < 249.9 || got > 250.1 {
+	if got := panePixel(p, 0); got < 249.9 || got > 250.1 {
 		t.Fatalf("expanded first panel = %v, want 250", got)
 	}
-	// Collapsing the (first) sized panel takes it to 0, ignoring its minimum.
+	// Collapsing the (first) sized panel animates it to 0, ignoring its minimum.
 	collapsed.Set(true)
 	settleSplit(p, 1000)
-	if p.ratio.Get() != 0 {
-		t.Fatalf("collapsed ratio = %v, want 0", p.ratio.Get())
+	if got := panePixel(p, 0); got != 0 {
+		t.Fatalf("collapsed first panel = %v, want 0", got)
 	}
 	// Re-expanding restores the sized width.
 	collapsed.Set(false)
 	settleSplit(p, 1000)
-	if got := p.ratio.Get() * (1000 - panelSplitDivider); got < 249.9 || got > 250.1 {
+	if got := panePixel(p, 0); got < 249.9 || got > 250.1 {
 		t.Fatalf("re-expanded first panel = %v, want 250", got)
 	}
 }
@@ -285,8 +296,11 @@ func TestPanelSplitCollapsedSizedSecond(t *testing.T) {
 	collapsed.Set(true)
 	settleSplit(p, 1000)
 	// Sized panel is the second; collapsing takes it to zero, so first takes all.
-	if p.ratio.Get() != 1 {
-		t.Fatalf("second-panel collapsed ratio = %v, want 1", p.ratio.Get())
+	if got := panePixel(p, 1); got != 0 {
+		t.Fatalf("collapsed second panel = %v, want 0", got)
+	}
+	if got := panePixel(p, 0); got <= 990 || got > 995 {
+		t.Fatalf("expanded first panel = %v, want ~994 (whole track)", got)
 	}
 }
 
@@ -336,7 +350,7 @@ func TestPanelSplitMaxSizeOnDisplay(t *testing.T) {
 	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
 		PanelSplitSize(size), PanelSplitMaxSize(600), PanelSplitMinFirst(100), PanelSplitMinSecond(100))
 	layoutSplit(p, 1206)
-	if got := p.ratio.Get() * (1206 - panelSplitDivider); got < 599.9 || got > 600.1 {
+	if got := panePixel(p, 0); got < 599.9 || got > 600.1 {
 		t.Fatalf("first panel = %v, want clamped to max 600", got)
 	}
 }

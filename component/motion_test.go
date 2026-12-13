@@ -230,18 +230,18 @@ func TestPanelSplitCollapseAnimates(t *testing.T) {
 		PanelSplitSize(size), PanelSplitMinFirst(200), PanelSplitMinSecond(100),
 		PanelSplitCollapsed(collapsed))
 	layoutSplit(p, 1000)
-	expanded := p.ratio.Get()
+	expanded := panePixel(p, 0)
 
 	collapsed.Set(true)
 	layoutSplit(p, 1000)
 	// One MotionMedium frame: the pane must be partway, not already at 0.
-	if got := p.ratio.Get(); got == 0 || got >= expanded {
+	if got := panePixel(p, 0); got == 0 || got >= expanded {
 		t.Fatalf("collapse anim = %v, want partway (0 < r < %v)", got, expanded)
 	}
 
 	settleSplit(p, 1000)
-	if p.ratio.Get() != 0 {
-		t.Fatalf("collapsed ratio = %v, want 0", p.ratio.Get())
+	if panePixel(p, 0) != 0 {
+		t.Fatalf("collapsed width = %v, want 0", panePixel(p, 0))
 	}
 }
 
@@ -254,8 +254,8 @@ func TestPanelSplitReducedMotionSnaps(t *testing.T) {
 	layoutSplit(p, 1000)
 	collapsed.Set(true)
 	layoutSplit(p, 1000)
-	if p.ratio.Get() != 0 {
-		t.Fatalf("reduced-motion collapse ratio = %v, want 0 (snapped)", p.ratio.Get())
+	if panePixel(p, 0) != 0 {
+		t.Fatalf("reduced-motion collapse width = %v, want 0 (snapped)", panePixel(p, 0))
 	}
 }
 
@@ -266,12 +266,11 @@ func TestPanelSplitDragSnapsInsteadOfAnimating(t *testing.T) {
 	layoutSplit(p, 1000)
 
 	// Simulate a divider drag: the pointer is down, so the pane must track the
-	// cursor and snap to the target ratio instead of easing.
+	// cursor and snap to the target size instead of easing.
 	p.noAnimate = true
 	size.Set(300)
 	layoutSplit(p, 1000)
-	want := float32(300) / (1000 - panelSplitDivider)
-	if got := p.ratio.Get(); math.Abs(float64(got-want)) > 0.001 {
-		t.Fatalf("drag ratio = %v, want %v (snapped)", got, want)
+	if got := panePixel(p, 0); math.Abs(float64(got-300)) > 0.001 {
+		t.Fatalf("drag width = %v, want 300 (snapped)", got)
 	}
 }

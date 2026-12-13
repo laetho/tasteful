@@ -1,7 +1,6 @@
 package component
 
 import (
-	"math"
 	"testing"
 
 	"github.com/gogpu/ui/event"
@@ -151,23 +150,23 @@ func TestPanelSplitCollapseAnimatesAcrossRebuild(t *testing.T) {
 	}
 	p := build()
 	layoutSplit(p, 1000)
-	expanded := p.ratio.Get()
+	expanded := panePixel(p, 0)
 
 	collapsed.Set(true)
 	layoutSplit(p, 1000)
-	if got := p.ratio.Get(); got == 0 || got >= expanded {
-		t.Fatalf("collapse did not animate (ratio %v, expanded %v)", got, expanded)
+	if got := panePixel(p, 0); got == 0 || got >= expanded {
+		t.Fatalf("collapse did not animate (width %v, expanded %v)", got, expanded)
 	}
 
 	// A rebuild mid-collapse continues the easing rather than resetting.
 	p2 := build()
 	layoutSplit(p2, 1000)
-	if got := p2.ratio.Get(); got == 0 || got >= expanded {
-		t.Fatalf("rebuild did not continue the collapse (ratio %v)", got)
+	if got := panePixel(p2, 0); got == 0 || got >= expanded {
+		t.Fatalf("rebuild did not continue the collapse (width %v)", got)
 	}
 	settleSplit(p2, 1000)
-	if p2.ratio.Get() != 0 {
-		t.Fatalf("collapsed ratio = %v, want 0", p2.ratio.Get())
+	if panePixel(p2, 0) != 0 {
+		t.Fatalf("collapsed width = %v, want 0", panePixel(p2, 0))
 	}
 }
 
@@ -185,23 +184,22 @@ func TestPanelSplitSizeCollapseAnimatesAcrossRebuild(t *testing.T) {
 	}
 	p := build()
 	layoutSplit(p, 1200)
-	expanded := p.ratio.Get()
+	expanded := panePixel(p, 0)
 
 	size.Set(64)
 	layoutSplit(p, 1200)
-	if got := p.ratio.Get(); got == 0 || got >= expanded {
-		t.Fatalf("rail collapse did not animate (ratio %v, expanded %v)", got, expanded)
+	if got := panePixel(p, 0); got == 0 || got >= expanded {
+		t.Fatalf("rail collapse did not animate (width %v, expanded %v)", got, expanded)
 	}
 
 	p2 := build()
 	layoutSplit(p2, 1200)
-	if got := p2.ratio.Get(); got == 0 || got >= expanded {
-		t.Fatalf("rebuild did not continue the rail collapse (ratio %v)", got)
+	if got := panePixel(p2, 0); got == 0 || got >= expanded {
+		t.Fatalf("rebuild did not continue the rail collapse (width %v)", got)
 	}
 	settleSplit(p2, 1200)
-	want := float32(64) / (1200 - panelSplitDivider)
-	if math.Abs(float64(p2.ratio.Get()-want)) > 0.001 {
-		t.Fatalf("rail ratio = %v, want %v", p2.ratio.Get(), want)
+	if panePixel(p2, 0) != 64 {
+		t.Fatalf("rail width = %v, want 64 after settling", panePixel(p2, 0))
 	}
 }
 
