@@ -32,6 +32,7 @@ type panelSplitConfig struct {
 	vertical      bool
 	minFirst      float32
 	minSecond     float32
+	maxSize       float32
 	divider       float32
 	collapsed     state.Signal[bool]
 	motion        *MotionState
@@ -78,6 +79,15 @@ func PanelSplitMinFirst(px float32) PanelSplitOption {
 // PanelSplitMinSecond sets the minimum size of the second panel.
 func PanelSplitMinSecond(px float32) PanelSplitOption {
 	return func(c *panelSplitConfig) { c.minSecond = px }
+}
+
+// PanelSplitMaxSize sets the maximum size of the sized panel, in logical px
+// (0 = unlimited). A size larger than max (from a persisted value, an explicit
+// resize, or a drag) is clamped to max on display, and a drag or the arrow keys
+// cannot grow the sized panel past it. A collapsed sized panel is unaffected:
+// the collapse signal takes it to zero under its own minimum.
+func PanelSplitMaxSize(px float32) PanelSplitOption {
+	return func(c *panelSplitConfig) { c.maxSize = px }
 }
 
 // PanelSplitDividerWidth sets the divider thickness (default 6).
@@ -199,7 +209,10 @@ func (p *PanelSplitWidget) ratioState() *ratioState {
 // Split returns the underlying core split view.
 func (p *PanelSplitWidget) Split() *splitview.Widget { return p.split }
 
-// adoptRatio stores a dragged ratio as the sized panel's new pixel size.
+// adoptRatio stores a dragged ratio as the sized panel's new pixel size. The
+// written size is clamped to the sized panel's minimum and, when the panel can
+// run right up to the window edge, to the fitted range so it never exceeds the
+// space left after the unsized panel's minimum (and any max size).
 func (p *PanelSplitWidget) adoptRatio(r float32) {
 	if p.total <= 0 {
 		return
@@ -208,12 +221,13 @@ func (p *PanelSplitWidget) adoptRatio(r float32) {
 	if p.cfg.sizeSecond {
 		px = p.total - px
 	}
+	px = p.clampSized(p.total, px)
 	p.cfg.size.Set(px)
 }
 
 // resolveRatio converts the pixel size to a ratio of total, honouring both
-// minimum sizes. When collapsed, the sized panel takes 0 width and the
-// minimums are not applied for it.
+// minimum sizes and the optional max size. When collapsed, the sized panel
+// takes 0 width and the minimums are not applied for it.
 func (p *PanelSplitWidget) resolveRatio(total float32) float32 {
 	if p.collapsed() {
 		if p.cfg.sizeSecond {
@@ -221,18 +235,51 @@ func (p *PanelSplitWidget) resolveRatio(total float32) float32 {
 		}
 		return 0
 	}
-	first := p.cfg.size.Get()
+	first := p.clampSized(total, p.cfg.size.Get())
 	if p.cfg.sizeSecond {
 		first = total - first
 	}
-	if total-first < p.cfg.minSecond {
-		first = total - p.cfg.minSecond
-	}
-	if first < p.cfg.minFirst {
-		first = p.cfg.minFirst
-	}
 	r := first / total
 	return float32(math.Max(0, math.Min(1, float64(r))))
+}
+
+// clampSized clamps a sized-panel width into its allowed range: at least its
+// own minimum, at most the space left over after the unsized panel's minimum
+// (so it never crowds out the other pane), and at most the configured max size.
+// When the space cannot fit both minimums, the first panel's minimum wins (the
+// documented [PanelSplit] rule), whichever panel is the sized one.
+func (p *PanelSplitWidget) clampSized(total, size float32) float32 {
+	if p.cfg.maxSize > 0 && size > p.cfg.maxSize {
+		size = p.cfg.maxSize
+	}
+	lo := p.sizedMin()
+	hi := float32(-1) // No upper bound from the other panel when total is unknown.
+	if total > 0 {
+		hi = total - p.otherMin()
+	}
+	if p.cfg.sizeSecond {
+		// Sized panel is second: apply its own minimum, then leave room for
+		// the first panel's minimum, which wins.
+		if size < lo {
+			size = lo
+		}
+		if hi >= 0 && size > hi {
+			size = hi
+		}
+	} else {
+		// Sized panel is first: leave room for the second panel, then apply
+		// the first panel's own minimum, which wins.
+		if hi >= 0 && size > hi {
+			size = hi
+		}
+		if size < lo {
+			size = lo
+		}
+	}
+	if size < 0 {
+		size = 0
+	}
+	return size
 }
 
 // collapsed reports whether the sized panel is collapsed by the external signal.
@@ -342,6 +389,11 @@ func (p *PanelSplitWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 
 // Event forwards input to the split view in the widget's local space, and
 // resizes the sized panel from the arrow keys when the divider is focused.
+//
+// Clicks on the divider never move keyboard focus: the app's design rule is
+// that a click does not steal focus (so a drag, or a click elsewhere to type in
+// the composer, leaves the keyboard where it was). The divider remains reachable
+// with Tab and resizes with the arrow keys once it is focused.
 func (p *PanelSplitWidget) Event(ctx widget.Context, e event.Event) bool {
 	if !p.IsVisible() || !p.IsEnabled() {
 		return false
@@ -357,11 +409,6 @@ func (p *PanelSplitWidget) Event(ctx widget.Context, e event.Event) bool {
 		case event.MousePress:
 			if ev.Button == event.ButtonLeft {
 				p.noAnimate = true
-			}
-			// Focusing the divider while dragging lets the arrow keys continue a
-			// resize after the pointer is released.
-			if p.isOnDivider(l.Position) {
-				ctx.RequestFocus(p)
 			}
 		case event.MouseRelease:
 			p.noAnimate = false
@@ -380,15 +427,10 @@ func (p *PanelSplitWidget) Event(ctx widget.Context, e event.Event) bool {
 	return p.split.Event(ctx, e)
 }
 
-// IsFocusable implements [widget.Focusable]; the divider is focusable so arrow
-// keys can resize the sized panel.
+// IsFocusable implements [widget.Focusable]; the divider is focusable (via
+// Tab) so arrow keys can resize the sized panel. A mouse press on the divider
+// does not move focus to it — see [PanelSplitWidget.Event].
 func (p *PanelSplitWidget) IsFocusable() bool { return p.IsVisible() && p.IsEnabled() }
-
-// isOnDivider reports whether a local point is within the divider region.
-func (p *PanelSplitWidget) isOnDivider(pos geometry.Point) bool {
-	dr := p.dividerRect()
-	return dr.Contains(pos)
-}
 
 // dividerRect returns the current divider rectangle in local coordinates,
 // derived from the last layout ratio.
@@ -449,21 +491,11 @@ func (p *PanelSplitWidget) handleKey(ctx widget.Context, e *event.KeyEvent) bool
 	return true
 }
 
-// adjustSize moves the sized panel by delta, clamped to both minimum sizes.
+// adjustSize moves the sized panel by delta, clamped to both minimum sizes and
+// the optional max size.
 func (p *PanelSplitWidget) adjustSize(delta float32) {
 	size := p.cfg.size.Get() + delta
-	if size < p.sizedMin() {
-		size = p.sizedMin()
-	}
-	if total := p.total; total > 0 {
-		if size > total-p.otherMin() {
-			size = total - p.otherMin()
-		}
-	}
-	if size < 0 {
-		size = 0
-	}
-	p.cfg.size.Set(size)
+	p.cfg.size.Set(p.clampSized(p.total, size))
 }
 
 // sizedMin returns the minimum size of the sized panel.

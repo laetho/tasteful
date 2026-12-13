@@ -224,6 +224,18 @@ func TestPanelSplitSizedSecond(t *testing.T) {
 	}
 }
 
+// TestPanelSplitSizedSecondFirstMinWins checks the "first panel's minimum
+// wins" rule also holds when the second panel is the sized one.
+func TestPanelSplitSizedSecondFirstMinWins(t *testing.T) {
+	size := state.NewSignal[float32](300)
+	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
+		PanelSplitSize(size), PanelSplitSizeSecond(), PanelSplitMinFirst(360), PanelSplitMinSecond(260))
+	layoutSplit(p, 506) // 500 of panel space: cannot fit 360 + 260.
+	if got := p.ratio.Get() * 500; got < 359.9 || got > 360.1 {
+		t.Fatalf("too narrow: first panel = %v, want its 360 minimum", got)
+	}
+}
+
 func TestPanelSplitDragAdoptsSize(t *testing.T) {
 	size := state.NewSignal[float32](250)
 	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
@@ -285,11 +297,9 @@ func TestPanelSplitKeyboardResize(t *testing.T) {
 	a := runApp(t, p, 1006, 600)
 	layoutSplit(p, 1006)
 
-	// Focus the divider by pressing on it; then arrow keys resize.
-	x := float32(250 + panelSplitDivider/2)
-	at := geometry.Pt(x, 300)
-	a.HandleEvent(event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, at, at, event.ModNone))
-	a.HandleEvent(event.NewMouseEvent(event.MouseRelease, event.ButtonLeft, 0, at, at, event.ModNone))
+	// Focus the divider programmatically (a click must not move focus); then
+	// arrow keys resize.
+	a.Window().Context().RequestFocus(p)
 	a.HandleEvent(event.NewKeyEvent(event.KeyPress, event.KeyRight, 0, event.ModNone))
 	if got := size.Get(); got < 265 || got > 267 {
 		t.Fatalf("Right -> size %v, want ~266", got)
@@ -311,16 +321,81 @@ func TestPanelSplitKeyboardResizeClampsToMin(t *testing.T) {
 		PanelSplitSize(size), PanelSplitMinFirst(200), PanelSplitMinSecond(100))
 	a := runApp(t, p, 1006, 600)
 	layoutSplit(p, 1006)
-	x := float32(200 + panelSplitDivider/2)
-	at := geometry.Pt(x, 300)
-	a.HandleEvent(event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, at, at, event.ModNone))
-	a.HandleEvent(event.NewMouseEvent(event.MouseRelease, event.ButtonLeft, 0, at, at, event.ModNone))
+	a.Window().Context().RequestFocus(p)
 	// Arrow keys never drop the sized panel below its own minimum.
 	for i := 0; i < 30; i++ {
 		a.HandleEvent(event.NewKeyEvent(event.KeyPress, event.KeyLeft, 0, event.ModNone))
 	}
 	if got := size.Get(); got < 199 || got > 201 {
 		t.Fatalf("Left spam -> size %v, want clamped to 200", got)
+	}
+}
+
+func TestPanelSplitMaxSizeOnDisplay(t *testing.T) {
+	size := state.NewSignal[float32](900)
+	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
+		PanelSplitSize(size), PanelSplitMaxSize(600), PanelSplitMinFirst(100), PanelSplitMinSecond(100))
+	layoutSplit(p, 1206)
+	if got := p.ratio.Get() * (1206 - panelSplitDivider); got < 599.9 || got > 600.1 {
+		t.Fatalf("first panel = %v, want clamped to max 600", got)
+	}
+}
+
+func TestPanelSplitMaxSizeOnDrag(t *testing.T) {
+	size := state.NewSignal[float32](250)
+	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
+		PanelSplitSize(size), PanelSplitMaxSize(400), PanelSplitMinFirst(100), PanelSplitMinSecond(100))
+	a := runApp(t, p, 1206, 600)
+	x := float32(250 + panelSplitDivider/2)
+	from, to := geometry.Pt(x, 300), geometry.Pt(x+300, 300)
+	a.HandleEvent(event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, from, from, event.ModNone))
+	a.HandleEvent(event.NewMouseEvent(event.MouseMove, event.ButtonNone, event.ButtonStateLeft, to, to, event.ModNone))
+	a.HandleEvent(event.NewMouseEvent(event.MouseRelease, event.ButtonLeft, 0, to, to, event.ModNone))
+	if got := size.Get(); got < 399 || got > 401 {
+		t.Fatalf("dragged size = %v, want clamped to max 400", got)
+	}
+}
+
+func TestPanelSplitMaxSizeOnKeys(t *testing.T) {
+	size := state.NewSignal[float32](250)
+	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
+		PanelSplitSize(size), PanelSplitMaxSize(300), PanelSplitMinFirst(100), PanelSplitMinSecond(100))
+	a := runApp(t, p, 1006, 600)
+	layoutSplit(p, 1006)
+	a.Window().Context().RequestFocus(p)
+	for i := 0; i < 10; i++ {
+		a.HandleEvent(event.NewKeyEvent(event.KeyPress, event.KeyRight, 0, event.ModNone))
+	}
+	if got := size.Get(); got < 299 || got > 301 {
+		t.Fatalf("Right spam -> size %v, want clamped to max 300", got)
+	}
+}
+
+func TestPanelSplitPressDoesNotFocus(t *testing.T) {
+	size := state.NewSignal[float32](250)
+	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
+		PanelSplitSize(size), PanelSplitMinFirst(100), PanelSplitMinSecond(100))
+	a := runApp(t, p, 1006, 600)
+	layoutSplit(p, 1006)
+	x := float32(250 + panelSplitDivider/2)
+	at := geometry.Pt(x, 300)
+	a.HandleEvent(event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, at, at, event.ModNone))
+	a.HandleEvent(event.NewMouseEvent(event.MouseRelease, event.ButtonLeft, 0, at, at, event.ModNone))
+	if p.IsFocused() || a.Window().Context().FocusedWidget() != nil {
+		t.Fatal("pressing the divider must not take focus")
+	}
+}
+
+func TestPanelSplitArrowKeysResizeWhenProgrammaticallyFocused(t *testing.T) {
+	size := state.NewSignal[float32](250)
+	p := PanelSplit(tasteful.New(), PanelSplitFirst(fixedBox(1, 1)), PanelSplitSecond(fixedBox(1, 1)),
+		PanelSplitSize(size), PanelSplitMinFirst(100), PanelSplitMinSecond(100))
+	a := runApp(t, p, 1006, 600)
+	layoutSplit(p, 1006)
+	a.Window().Context().RequestFocus(p)
+	a.HandleEvent(event.NewKeyEvent(event.KeyPress, event.KeyRight, 0, event.ModNone))
+	if got := size.Get(); got < 265 || got > 267 {
+		t.Fatalf("Right -> size %v, want ~266", got)
 	}
 }
 
