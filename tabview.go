@@ -93,7 +93,11 @@ func paintTastefulTab(canvas widget.Canvas, ts *tabview.TabState, colors tabview
 		textBounds = geometry.NewRect(ts.Bounds.Min.X, ts.Bounds.Min.Y, ts.Bounds.Width()-tabViewCloseButtonSize-tabViewCloseButtonPadding, ts.Bounds.Height())
 	}
 
-	canvas.DrawText(ts.Label, textBounds, tabViewFontSize, fg, ts.Selected, widget.TextAlignCenter)
+	// The canvas DrawText does not clip horizontally, so a label too wide for the
+	// (close-button-reserved) text bounds would run under the "×". Ellipsize it in
+	// place so a narrow tab still reads cleanly and never collides with the close.
+	label := elideTabLabel(canvas, ts.Label, textBounds.Width(), tabViewFontSize, ts.Selected)
+	canvas.DrawText(label, textBounds, tabViewFontSize, fg, ts.Selected, widget.TextAlignCenter)
 
 	if ts.Closeable && !ts.Disabled {
 		cb := ts.CloseButtonBounds
@@ -105,6 +109,31 @@ func paintTastefulTab(canvas widget.Canvas, ts *tabview.TabState, colors tabview
 			canvas.DrawLine(geometry.Pt(centerX+halfSize, centerY-halfSize), geometry.Pt(centerX-halfSize, centerY+halfSize), colors.CloseButton, 1.5)
 		}
 	}
+}
+
+// elideTabLabel returns text, truncated with a trailing ellipsis if needed so it
+// fits width at the given font size. The TabView painter calls it so a long tab
+// label is narrowed to the tab's text bounds (the area left beside the close
+// button) instead of overflowing under the "×".
+func elideTabLabel(canvas widget.Canvas, text string, width float32, fontSize float32, bold bool) string {
+	if text == "" || width <= 0 || canvas == nil {
+		return text
+	}
+	if canvas.MeasureText(text, fontSize, bold) <= width {
+		return text
+	}
+	const ellipsis = "…"
+	runes := []rune(text)
+	lo, hi := 0, len(runes)
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if canvas.MeasureText(string(runes[:mid])+ellipsis, fontSize, bold) <= width {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return string(runes[:lo]) + ellipsis
 }
 
 // Tasteful tabview constants.
