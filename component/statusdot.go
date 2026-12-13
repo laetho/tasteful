@@ -26,6 +26,10 @@ const (
 	StatusBusy
 	// StatusError marks a failed or disconnected state.
 	StatusError
+	// StatusWarning marks an attention-required (not actively working) state —
+	// for example a task blocked on input. It draws the amber warning colour but
+	// does not pulse, so it reads as "needs attention" rather than "in progress".
+	StatusWarning
 )
 
 const (
@@ -157,6 +161,10 @@ func (d *statusDotWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		color = cs.SyncBusy
 	case StatusError:
 		color = cs.SyncError
+	case StatusWarning:
+		// The palette's "warning" token is the amber sync-busy value; a warning
+		// dot shares it but is drawn steady (it does not pulse above).
+		color = cs.SyncBusy
 	}
 
 	if d.pulses() {
@@ -361,6 +369,8 @@ func (d *statusDotWidget) AccessibilityLabel() string {
 		return "Busy"
 	case StatusError:
 		return "Error"
+	case StatusWarning:
+		return "Warning"
 	}
 	return "Idle"
 }
