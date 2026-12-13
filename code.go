@@ -24,6 +24,23 @@ type Highlighter interface {
 	Highlight(code, lang string, theme *Theme) [][]Run
 }
 
+// codeGutterGap is the horizontal gap between the line-number gutter and the
+// code text, reserved so the numbers never touch the code.
+const codeGutterGap float32 = 14
+
+// CodeOption configures a code block built by [CodeWith].
+type CodeOption func(*codeOptions)
+
+type codeOptions struct {
+	header bool
+}
+
+// CodeWithHeader controls whether the card header (language label and copy
+// action) is rendered. The default is true.
+func CodeWithHeader(v bool) CodeOption {
+	return func(o *codeOptions) { o.header = v }
+}
+
 // ChromaHighlighter tokenizes code with chroma and maps each token type to the
 // theme's colors.
 type ChromaHighlighter struct{}
@@ -96,12 +113,33 @@ type codeWidget struct {
 	lines   [][]Run
 	lineH   float32
 	gutterW float32
+	code    string
 }
 
 // Code builds a syntax-highlighted code block card: a header with the language
-// and a copy label, and a body with a line-number gutter. The block is themed
+// and a copy action, and a body with a line-number gutter. The block is themed
 // via the provided theme; a nil/invalid language renders as plain text.
+//
+// Code keeps its historical card-with-header behaviour; use [CodeWith] or
+// [CodeBare] to render the body without the header.
 func Code(code, lang string, theme *Theme, size float32) widget.Widget {
+	return CodeWith(code, lang, theme, size, CodeWithHeader(true))
+}
+
+// CodeBare is [Code] without the card header (language label and copy action),
+// for hosts that already show the title/language/copy outside the block.
+func CodeBare(code, lang string, theme *Theme, size float32) widget.Widget {
+	return CodeWith(code, lang, theme, size, CodeWithHeader(false))
+}
+
+// CodeWith builds a highlighted code block with the given options. The header
+// (language label plus a copy action) is shown unless CodeWithHeader(false) is
+// passed.
+func CodeWith(code, lang string, theme *Theme, size float32, opts ...CodeOption) widget.Widget {
+	opt := codeOptions{header: true}
+	for _, o := range opts {
+		o(&opt)
+	}
 	if lang == "" {
 		lang = "code"
 	}
@@ -115,7 +153,7 @@ func Code(code, lang string, theme *Theme, size float32) widget.Widget {
 		}
 	}
 
-	c := &codeWidget{theme: theme, size: size, lines: lines, lineH: size * 1.45}
+	c := &codeWidget{theme: theme, size: size, lines: lines, lineH: size * 1.45, code: code}
 	c.SetVisible(true)
 	c.SetEnabled(true)
 	n := len(lines)
@@ -124,16 +162,32 @@ func Code(code, lang string, theme *Theme, size float32) widget.Widget {
 		n /= 10
 		digits++
 	}
-	c.gutterW = float32(digits)*size*0.6 + 14
+	c.gutterW = float32(digits)*size*0.6 + codeGutterGap
 
-	header := primitives.HBox(
-		primitives.Text(strings.ToLower(label)).FontSize(12).Color(theme.Colors.TextSecondary),
-		primitives.Expanded(primitives.Box()),
-		primitives.Text("copy").FontSize(12).Color(theme.Colors.TextSecondary),
-	).PaddingXY(10, 6).Gap(8).Background(theme.Colors.SurfaceVariant)
+	children := []widget.Widget{}
+	if opt.header {
+		header := primitives.HBox(
+			primitives.Text(strings.ToLower(label)).FontSize(12).Color(theme.Colors.TextSecondary),
+			primitives.Expanded(primitives.Box()),
+			newCodeCopy(theme, code),
+		).PaddingXY(10, 6).Gap(8).Background(theme.Colors.SurfaceVariant)
+		children = append(children, header)
+	}
 	body := primitives.Box(c).PaddingXY(12, 10).Background(theme.Colors.Surface)
-	return primitives.Box(primitives.VBox(header, body).Gap(0)).
+	children = append(children, body)
+	return primitives.Box(primitives.VBox(children...).Gap(0)).
 		Rounded(10).BorderStyle(1, theme.Colors.InputBorder).Background(theme.Colors.Surface)
+}
+
+// numRect returns the rect a line number is drawn into. The number is
+// right-aligned within gutterW-minus-gap so it never touches the code text.
+func (c *codeWidget) numRect(bounds geometry.Rect, y float32) geometry.Rect {
+	return geometry.NewRect(bounds.Min.X, y, c.gutterW-codeGutterGap, c.lineH)
+}
+
+// codeX is the x where the code text begins (after the gutter and its gap).
+func (c *codeWidget) codeX(bounds geometry.Rect) float32 {
+	return bounds.Min.X + c.gutterW
 }
 
 func (c *codeWidget) Layout(_ widget.Context, constraints geometry.Constraints) geometry.Size {
@@ -164,14 +218,15 @@ func (c *codeWidget) Draw(_ widget.Context, canvas widget.Canvas) {
 	defer canvas.PopClip()
 	var metrics widget.Canvas
 	withMetrics(func(m widget.Canvas) { metrics = m })
+	codeX := c.codeX(bounds)
 	for i, line := range c.lines {
 		y := bounds.Min.Y + float32(i)*c.lineH
 		if y >= bounds.Max.Y {
 			break
 		}
 		num := strconv.Itoa(i + 1)
-		canvas.DrawText(num, geometry.NewRect(bounds.Min.X, y, c.gutterW, c.lineH), c.size, c.theme.Colors.TextSecondary, false, widget.TextAlignRight)
-		x := bounds.Min.X + c.gutterW
+		canvas.DrawText(num, c.numRect(bounds, y), c.size, c.theme.Colors.TextSecondary, false, widget.TextAlignRight)
+		x := codeX
 		for _, run := range line {
 			w := metrics.MeasureText(run.Text, c.size, false)
 			canvas.DrawText(run.Text, geometry.NewRect(x, y, w, c.lineH), c.size, run.Color, false, widget.TextAlignLeft)
@@ -183,3 +238,61 @@ func (c *codeWidget) Draw(_ widget.Context, canvas widget.Canvas) {
 func (c *codeWidget) Event(ctx widget.Context, e event.Event) bool {
 	return false
 }
+
+// codeCopy is the clickable "copy" label in a code card header. Clicking it
+// writes the code to the clipboard.
+type codeCopy struct {
+	widget.WidgetBase
+	theme *Theme
+	code  string
+	hover bool
+}
+
+func newCodeCopy(theme *Theme, code string) *codeCopy {
+	c := &codeCopy{theme: theme, code: code}
+	c.SetVisible(true)
+	c.SetEnabled(true)
+	return c
+}
+
+func (c *codeCopy) Layout(_ widget.Context, constraints geometry.Constraints) geometry.Size {
+	const size float32 = 12
+	var w float32
+	withMetrics(func(m widget.Canvas) { w = m.MeasureText("copy", size, false) })
+	sz := constraints.Constrain(geometry.Sz(w, 16))
+	c.SetBounds(geometry.FromPointSize(c.Position(), sz))
+	return sz
+}
+
+func (c *codeCopy) Draw(_ widget.Context, canvas widget.Canvas) {
+	b := c.Bounds()
+	if b.IsEmpty() || !c.IsVisible() {
+		return
+	}
+	col := c.theme.Colors.TextSecondary
+	if c.hover {
+		col = c.theme.Colors.Text
+	}
+	canvas.DrawText("copy", b, 12, col, false, widget.TextAlignLeft)
+}
+
+func (c *codeCopy) Event(_ widget.Context, e event.Event) bool {
+	me, ok := e.(*event.MouseEvent)
+	if !ok {
+		return false
+	}
+	switch me.MouseType {
+	case event.MouseEnter:
+		c.hover = true
+	case event.MouseLeave:
+		c.hover = false
+	case event.MouseRelease:
+		if me.Button == event.ButtonLeft && c.Bounds().Contains(me.Position) {
+			widget.ClipboardWrite(c.code)
+			return true
+		}
+	}
+	return false
+}
+
+func (c *codeCopy) Children() []widget.Widget { return nil }
