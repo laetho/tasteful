@@ -22,6 +22,7 @@ func richWrappedText(theme *tasteful.Theme, text string, size float32, color wid
 type pageHeaderConfig struct {
 	title    string
 	subtitle string
+	above    widget.Widget
 	actions  []widget.Widget
 	below    widget.Widget
 	gap      float32
@@ -39,6 +40,14 @@ func PageHeaderTitle(s string) PageHeaderOption {
 // colour and wrapped to the available width.
 func PageHeaderSubtitle(s string) PageHeaderOption {
 	return func(c *pageHeaderConfig) { c.subtitle = s }
+}
+
+// PageHeaderAbove sets a slot rendered above the title, for an eyebrow or a
+// breadcrumb trail that introduces the page. It sits tight above the title
+// ([tasteful.SpaceXS]) so it reads as part of the header rather than a separate
+// section.
+func PageHeaderAbove(w widget.Widget) PageHeaderOption {
+	return func(c *pageHeaderConfig) { c.above = w }
 }
 
 // PageHeaderActions appends right-aligned trailing actions. At narrow widths
@@ -63,10 +72,11 @@ func PageHeaderGap(v float32) PageHeaderOption {
 	}
 }
 
-// PageHeader is the Tasteful page header: a bold title at the page-title size,
-// an optional secondary subtitle that wraps, right-aligned trailing actions
-// that wrap below at narrow widths, and an optional below slot (tabs or a chip
-// group) on one consistent baseline.
+// PageHeader is the Tasteful page header: an optional above slot (an eyebrow or
+// breadcrumb trail that introduces the page), a bold title at the page-title
+// size, an optional secondary subtitle that wraps, right-aligned trailing
+// actions that wrap below at narrow widths, and an optional below slot (tabs or
+// a chip group) on one consistent baseline.
 //
 // The title sits above the body text so it can balance the header actions
 // rather than being outweighed by them. Header actions should therefore use
@@ -110,9 +120,9 @@ type placedChild struct {
 	r geometry.Rect
 }
 
-// Layout measures the title, subtitle, actions and below slot, decides whether
-// the actions fit beside the title (else they wrap below), and returns the
-// stretched width and stacked height.
+// Layout measures the above slot, title, subtitle, actions and below slot,
+// decides whether the actions fit beside the title (else they wrap below), and
+// returns the stretched width and stacked height.
 func (p *PageHeaderWidget) Layout(ctx widget.Context, c geometry.Constraints) geometry.Size {
 	maxW := c.MaxWidth
 	if maxW <= 0 || maxW >= geometry.Infinity {
@@ -156,6 +166,16 @@ func (p *PageHeaderWidget) Layout(ctx widget.Context, c geometry.Constraints) ge
 	p.placed = p.placed[:0]
 	p.children = p.children[:0]
 
+	// Above slot: an eyebrow/breadcrumb sits tight above the title so it reads
+	// as part of the header, then the title block is pushed below it.
+	contentTop := float32(0)
+	if p.cfg.above != nil {
+		aboveSize := p.measureWidget(ctx, p.cfg.above, maxW)
+		p.place(ctx, p.cfg.above, geometry.NewRect(0, 0, aboveSize.Width, aboveSize.Height))
+		contentTop = aboveSize.Height + tasteful.SpaceXS
+	}
+	y += contentTop
+
 	// Text column.
 	p.place(ctx, title, geometry.NewRect(x, y, textW, titleH))
 	y += titleH
@@ -179,9 +199,9 @@ func (p *PageHeaderWidget) Layout(ctx widget.Context, c geometry.Constraints) ge
 			topH = ay + actionsH
 		} else {
 			// Right-align against the title line, centred on it.
-			ay := (titleH - actionsH) / 2
-			if ay < 0 {
-				ay = 0
+			ay := contentTop + (titleH-actionsH)/2
+			if ay < contentTop {
+				ay = contentTop
 			}
 			ax := maxW - actionsW
 			for _, a := range p.cfg.actions {
@@ -290,7 +310,10 @@ func (p *PageHeaderWidget) Children() []widget.Widget {
 	if len(p.children) > 0 {
 		return p.children
 	}
-	out := make([]widget.Widget, 0, len(p.cfg.actions)+1)
+	out := make([]widget.Widget, 0, len(p.cfg.actions)+2)
+	if p.cfg.above != nil {
+		out = append(out, p.cfg.above)
+	}
 	out = append(out, p.cfg.actions...)
 	if p.cfg.below != nil {
 		out = append(out, p.cfg.below)

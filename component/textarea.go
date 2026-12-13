@@ -178,8 +178,9 @@ type TextAreaWidget struct {
 	// keyPreHandler, when set, is called before the field's own key handling
 	// (caret movement, editing, submit). Returning true consumes the event so the
 	// caller can route keys to an overlay such as a completion popup; returning
-	// false falls through to the field's normal editing.
-	keyPreHandler func(*event.KeyEvent) bool
+	// false falls through to the field's normal editing. It receives the event
+	// context so the popup can push/position its overlay menu.
+	keyPreHandler func(widget.Context, *event.KeyEvent) bool
 }
 
 // Compile-time interface checks.
@@ -228,8 +229,9 @@ func (t *TextAreaWidget) SetStyle(theme *tasteful.Theme, fontSize float32) {
 // key handling. When the hook returns true the key is consumed and the field does
 // nothing further — an overlay such as a completion popup uses this to take over
 // Up/Down/Enter/Escape while open. Returning false lets the field handle the key
-// as usual. Pass nil to clear the hook.
-func (t *TextAreaWidget) SetKeyPreHandler(fn func(*event.KeyEvent) bool) {
+// as usual. The hook receives the event context so a popup can push or reposition
+// its overlay. Pass nil to clear the hook.
+func (t *TextAreaWidget) SetKeyPreHandler(fn func(widget.Context, *event.KeyEvent) bool) {
 	t.keyPreHandler = fn
 }
 
@@ -274,6 +276,23 @@ func (t *TextAreaWidget) SetCaretIndex(i int) {
 func (t *TextAreaWidget) CaretXY() (float32, float32) {
 	t.clampCaret()
 	return t.caretXY(t.contentRect(), t.lineH())
+}
+
+// CaretAnchorRect returns a window-space rectangle at the caret (the width of a
+// cursor, the height of one line) for anchoring an overlay such as a completion
+// popup to the caret via [PopupMenuWidget.OpenAt]. CaretXY returns coordinates
+// relative to the field's own bounds, so the screen origin and the bounds offset
+// are added to reach window space. It reflects the last Layout.
+func (t *TextAreaWidget) CaretAnchorRect() geometry.Rect {
+	x, y := t.CaretXY()
+	o := t.ScreenOrigin()
+	b := t.Bounds()
+	wx := o.X + x - b.Min.X
+	wy := o.Y + y - b.Min.Y
+	return geometry.Rect{
+		Min: geometry.Pt(wx, wy),
+		Max: geometry.Pt(wx+1, wy+t.lineH()),
+	}
 }
 
 // ReplaceRange replaces the runes in the half-open [start,end) index range with
@@ -682,7 +701,7 @@ func (t *TextAreaWidget) Event(ctx widget.Context, e event.Event) bool {
 	// signal directly); clamp before any movement or mutation so a slice by caret
 	// never reads out of range.
 	t.clampCaret()
-	if t.keyPreHandler != nil && t.keyPreHandler(ke) {
+	if t.keyPreHandler != nil && t.keyPreHandler(ctx, ke) {
 		return true
 	}
 	switch ke.Key {

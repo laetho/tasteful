@@ -62,6 +62,53 @@ func TestPageHeaderTitleSubtitleStacked(t *testing.T) {
 	}
 }
 
+func TestPageHeaderAboveSlot(t *testing.T) {
+	above := headerAction(120, 16)
+	h := PageHeader(tasteful.New(),
+		PageHeaderTitle("Models"),
+		PageHeaderAbove(above),
+	)
+	size := h.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(600, 500)))
+	bb := boundsOf(above)
+	// The above slot sits at the very top, and is left-aligned at its natural
+	// width (not stretched).
+	if bb.Min.Y != 0 {
+		t.Fatalf("above slot at y=%v, want 0 (top)", bb.Min.Y)
+	}
+	if bb.Min.X != 0 {
+		t.Fatalf("above slot at x=%v, want 0 (left-aligned)", bb.Min.X)
+	}
+	// The title is pushed below the above slot plus the SpaceXS gap.
+	title := h.children[1]
+	tb := boundsOf(title)
+	if tb.Min.Y <= bb.Max.Y {
+		t.Fatalf("title at y=%v, want below above slot (%v)", tb.Min.Y, bb.Max.Y)
+	}
+	// The header height includes the above slot.
+	if size.Height < bb.Max.Y {
+		t.Fatalf("header height %v shorter than above slot bottom %v", size.Height, bb.Max.Y)
+	}
+}
+
+func TestPageHeaderDefaultUnaffectedByAboveNil(t *testing.T) {
+	// Without PageHeaderAbove the header height must match a header that never
+	// sets it, so the default render stays pixel-identical.
+	base := PageHeader(tasteful.New(),
+		PageHeaderTitle("Models"),
+		PageHeaderSubtitle("A subtitle line."),
+	)
+	plain := PageHeader(tasteful.New(),
+		PageHeaderTitle("Models"),
+		PageHeaderSubtitle("A subtitle line."),
+		PageHeaderAbove(nil),
+	)
+	s1 := base.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(600, 500)))
+	s2 := plain.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(600, 500)))
+	if s1 != s2 {
+		t.Fatalf("Above(nil) changed header size: %v vs %v", s1, s2)
+	}
+}
+
 func TestPageHeaderBelowSlot(t *testing.T) {
 	below := headerAction(200, 30)
 	h := PageHeader(tasteful.New(),

@@ -12,7 +12,7 @@ The Tasteful Component Design System for `gogpu/ui`: a violet accent, soft purpl
 - Module: `github.com/laetho/tasteful`
 - Theme: `github.com/laetho/tasteful` (root package)
 - Component package: `github.com/laetho/tasteful/component`
-- Components: 62
+- Components: 63
 
 ## Getting started
 
@@ -48,6 +48,7 @@ btn := component.Button(theme, button.TextOpt("Submit"), button.VariantOpt(butto
 | chip | `component.Chip(theme, opts...)` | [references/chip.md](references/chip.md) |
 | chipgroup | `component.Chipgroup(theme, opts...)` | [references/chipgroup.md](references/chipgroup.md) |
 | collapsible | `component.Collapsible(theme, opts...)` | [references/collapsible.md](references/collapsible.md) |
+| completion | `component.Completion(theme, opts...)` | [references/completion.md](references/completion.md) |
 | datatable | `component.Datatable(theme, opts...)` | [references/datatable.md](references/datatable.md) |
 | dialog | `component.Dialog(theme, opts...)` | [references/dialog.md](references/dialog.md) |
 | divider | `component.Divider(theme, opts...)` | [references/divider.md](references/divider.md) |

@@ -10,6 +10,7 @@ A bold page-title, wrapped subtitle, right-aligned actions, and an optional belo
 
 | Prop | Type | Optional | Description |
 | --- | --- | --- | --- |
+| `above` | `any` | yes | Widget rendered above the title, for an eyebrow or breadcrumb trail that introduces the page. |
 | `gap` | `number` | yes | Vertical spacing between rows (default 8). |
 | `subtitle` | `string` | yes | Secondary subtitle that wraps to the available width. |
 | `title` | `string` | no | Page title, rendered bold at the page-title size. |

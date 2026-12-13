@@ -18,6 +18,7 @@ Start with the [getting-started guide](getting-started.md).
 | [chip](components/chip.md) | `tasteful.ChipPainter` | `core/chip` |
 | [chipgroup](components/chipgroup.md) | `component.ChipGroup (composition)` | `core/chipgroup` |
 | [collapsible](components/collapsible.md) | `tasteful.CollapsiblePainter` | `core/collapsible` |
+| [completion](components/completion.md) | `component.TextAreaCompletion (composition)` | `core/completion` |
 | [datatable](components/datatable.md) | `tasteful.DataTablePainter` | `core/datatable` |
 | [dialog](components/dialog.md) | `tasteful.DialogPainter` | `core/dialog` |
 | [divider](components/divider.md) | `component.Divider (composition)` | `core/divider` |

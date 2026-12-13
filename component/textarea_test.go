@@ -249,7 +249,7 @@ func TestTextAreaKeyPreHandlerIntercepts(t *testing.T) {
 	// With the hook installed and returning true, Enter is consumed and neither
 	// inserts a newline nor submits.
 	consumed := false
-	ta.SetKeyPreHandler(func(ke *event.KeyEvent) bool {
+	ta.SetKeyPreHandler(func(_ widget.Context, ke *event.KeyEvent) bool {
 		if ke.Key == event.KeyEnter {
 			consumed = true
 			return true
@@ -267,7 +267,7 @@ func TestTextAreaKeyPreHandlerIntercepts(t *testing.T) {
 	}
 
 	// A key the popup ignores falls through to normal editing (up arrow, caret).
-	ta.SetKeyPreHandler(func(*event.KeyEvent) bool { return false })
+	ta.SetKeyPreHandler(func(widget.Context, *event.KeyEvent) bool { return false })
 	if !ta.Event(nil, areaKey(event.KeyLeft, 0, false)) {
 		t.Fatal("left arrow should be handled by the field")
 	}

@@ -835,6 +835,11 @@ Components: {
 				optional:    true
 				description: "Secondary subtitle that wraps to the available width."
 			}
+			above: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Widget rendered above the title, for an eyebrow or breadcrumb trail that introduces the page."
+			}
 			gap: #Prop & {
 				type:        "number"
 				optional:    true
@@ -1616,6 +1621,34 @@ Components: {
 				type:        "string"
 				optional:    true
 				description: "Accessibility label."
+			}
+		}
+	}
+	completion: #Component & {
+		name:    "completion"
+		tag:     "completion"
+		painter: "component.TextAreaCompletion (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			trigger: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "The character that opens the popup (default '@')."
+			}
+			width: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Popup width in logical pixels (default 260)."
+			}
+			rowHeight: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Candidate row height in logical pixels (default 40)."
+			}
+			maxVisible: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Candidate rows shown before the popup scrolls (default 7)."
 			}
 		}
 	}

@@ -333,6 +333,21 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(
+			card(theme, "Completion", primitives.Box(
+				func() widget.Widget {
+					ta := component.TextArea(theme,
+						component.TextAreaValue(demoCompletionSig),
+						component.TextAreaPlaceholder("Type @ to mention an agent"),
+					)
+					comp := component.TextAreaCompletion(theme, ta,
+						component.CompletionOnSelect(func(component.CompletionItem) {}),
+					)
+					comp.SetItems(completionDemoItems())
+					return primitives.Box(ta).Width(320)
+				}(),
+			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+		),
+		row(
 			card(theme, "Dropdown", primitives.Box(
 				primitives.Box(component.Dropdown(theme,
 					dropdown.Items("One", "Two", "Three"),
@@ -767,6 +782,11 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			card(theme, "PageHeader", component.PageHeader(theme,
 				component.PageHeaderTitle("Models"),
 				component.PageHeaderSubtitle("Prompts and parameters for your agents."),
+				component.PageHeaderAbove(component.Breadcrumbs(theme,
+					component.BreadcrumbItem{Label: "Platform", OnClick: func() {}},
+					component.BreadcrumbItem{Label: "Agents", OnClick: func() {}},
+					component.BreadcrumbItem{Label: "Models", Current: true},
+				)),
 				component.PageHeaderActions(
 					component.Button(theme, button.TextOpt("New"), button.VariantOpt(button.Filled), button.SizeOpt(button.Small)),
 					component.Button(theme, button.TextOpt("Export"), button.VariantOpt(button.TextOnly), button.SizeOpt(button.Small)),
@@ -1002,11 +1022,22 @@ func row(children ...widget.Widget) widget.Widget {
 // the tree, so the offset, the dragged width and the nav collapse survive the
 // rebuild a colour-set switch performs.
 var (
-	demoScrollOffset = state.NewSignal[float32](0)
-	demoPanelSize    = state.NewSignal[float32](110)
-	demoNavCollapsed = state.NewSignal[bool](true)
-	demoTextAreaSig  = state.NewSignal[string]("Write a system prompt…")
+	demoScrollOffset  = state.NewSignal[float32](0)
+	demoPanelSize     = state.NewSignal[float32](110)
+	demoNavCollapsed  = state.NewSignal[bool](true)
+	demoTextAreaSig   = state.NewSignal[string]("Write a system prompt…")
+	demoCompletionSig = state.NewSignal[string]("")
 )
+
+// completionDemoItems returns a small grouped candidate list for the Completion
+// showcase card, mirroring how a chat app lists mentionable agents.
+func completionDemoItems() []component.CompletionItem {
+	return []component.CompletionItem{
+		{ID: "opencode/explorer", Label: "explorer", Detail: "Explores codebases", Group: "OpenCode"},
+		{ID: "opencode/build", Label: "build", Detail: "Builds and validates", Group: "OpenCode"},
+		{ID: "pi", Label: "Pi", Detail: "Whole harness", Group: "Pi"},
+	}
+}
 
 // scrollAreaRows is the overflowing list shown in the ScrollArea card.
 func scrollAreaRows(theme *tasteful.Theme) widget.Widget {
