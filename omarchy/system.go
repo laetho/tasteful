@@ -1,4 +1,4 @@
-//go:build unix
+//go:build linux
 
 package omarchy
 
@@ -23,10 +23,11 @@ import (
 	"github.com/laetho/tasteful"
 )
 
-// The unix-only readers query live desktop signals: Hyprland's options over
+// The linux-only readers query live desktop signals: Hyprland's options over
 // its unix socket, the shell's font base-size from shell.toml, and the
-// fontconfig monospace family. They are build-tagged out of the wasm build,
-// which has no desktop; system_other.go provides the no-op fallback.
+// fontconfig monospace family. They are build-tagged out of the wasm and mac
+// builds, which have no Omarchy desktop; system_other.go provides the no-op
+// fallback.
 
 const (
 	// hyprTimeout bounds one query to the Hyprland option/event sockets.
