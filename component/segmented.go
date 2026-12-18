@@ -348,7 +348,9 @@ func (s *segmentedWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		canvas.StrokeRoundRect(b.Expand(segmentedFocusRing), cs.Accent.WithAlpha(0.7), trackRadius+segmentedFocusRing, segmentedFocusRing)
 	}
 
-	s.SetNeedsRedraw(true)
+	if !inStampPass(ctx) {
+		s.SetNeedsRedraw(true)
+	}
 }
 
 // pillGeometry interpolates the pill between the from/to segments.
@@ -387,6 +389,9 @@ func (s *segmentedWidget) pillGeometry(left float32) (x, w float32) {
 // position to the motion entry (when one is configured) so a rebuild resumes the
 // slide instead of starting settled at the new selection.
 func (s *segmentedWidget) advance(ctx widget.Context) {
+	if inStampPass(ctx) {
+		return
+	}
 	st := s.pillState()
 	target := float32(s.cfg.selected)
 	if s.anim == target {

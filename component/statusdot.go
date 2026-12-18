@@ -46,6 +46,8 @@ type statusDotConfig struct {
 	pulse   *bool
 	onClick func()
 	tooltip string
+	motion  *MotionState
+	key     string
 }
 
 // StatusDotOption configures a [StatusDot].
@@ -87,6 +89,17 @@ func StatusDotTooltip(s string) StatusDotOption {
 	return func(c *statusDotConfig) { c.tooltip = s }
 }
 
+// StatusDotMotion keys a status dot's open tooltip overlay into the app-owned
+// [MotionState] so a whole-tree rebuild replaces the overlay cleanly at the new
+// bounds instead of leaving a stale overlay on the window's stack. key must be
+// stable across rebuilds for the same indicator.
+func StatusDotMotion(m *MotionState, key string) StatusDotOption {
+	return func(c *statusDotConfig) {
+		c.motion = m
+		c.key = key
+	}
+}
+
 // StatusDot renders the small status indicator the design language uses next to sync
 // state: a 6px circle whose colour encodes the state, optionally followed by
 // a label. Busy dots pulse on the [tasteful.MotionLoop] cadence.
@@ -98,6 +111,10 @@ func StatusDot(theme *tasteful.Theme, opts ...StatusDotOption) widget.Widget {
 		opt(&cfg)
 	}
 	d := &statusDotWidget{theme: theme, cfg: cfg}
+	if cfg.motion != nil && cfg.key != "" {
+		d.tipState = cfg.motion.Entry(cfg.key)
+		d.tipState.kind = motionTooltip
+	}
 	d.SetVisible(true)
 	d.SetEnabled(true)
 	if cfg.label != "" {
@@ -118,8 +135,9 @@ type statusDotWidget struct {
 	started   time.Time
 	pressed   bool
 
-	tip     widget.Widget
-	tipOpen bool
+	tip      widget.Widget
+	tipOpen  bool
+	tipState *motionEntry
 }
 
 var _ a11y.Accessible = (*statusDotWidget)(nil)
@@ -136,6 +154,7 @@ func (d *statusDotWidget) pulses() bool {
 
 // Layout returns the dot plus the optional label.
 func (d *statusDotWidget) Layout(ctx widget.Context, c geometry.Constraints) geometry.Size {
+	d.dropStaleTip(ctx)
 	w := d.cfg.size
 	h := d.cfg.size
 	if d.label != nil {
@@ -167,7 +186,7 @@ func (d *statusDotWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		color = cs.SyncBusy
 	}
 
-	if d.pulses() {
+	if d.pulses() && !inStampPass(ctx) {
 		if reducedMotion(d.theme) {
 			// A busy dot still reads as busy without pulsing: render it at its
 			// base colour and do not animate.
@@ -303,8 +322,25 @@ func (d *statusDotWidget) activate() {
 	}
 }
 
+// dropStaleTip removes a tooltip overlay pushed by a previous build of this
+// keyed dot. The rebuilt dot's hover replay (or next MouseEnter) pushes a fresh
+// overlay at its new bounds before the frame paints, so the tooltip stays
+// visible without flicker and without stacking duplicates. If the pointer is no
+// longer over the dot, the old overlay is simply removed.
+func (d *statusDotWidget) dropStaleTip(ctx widget.Context) {
+	if d.tipState == nil || !d.tipState.tooltip.open || d.tipState.tooltip.owner == d {
+		return
+	}
+	ts := &d.tipState.tooltip
+	if om := ctx.OverlayManager(); om != nil && ts.tip != nil {
+		om.RemoveOverlay(ts.tip)
+	}
+	*ts = tooltipState{}
+}
+
 // showTip pushes the tooltip overlay above the dot.
 func (d *statusDotWidget) showTip(ctx widget.Context) {
+	d.dropStaleTip(ctx)
 	if d.tipOpen || d.cfg.tooltip == "" {
 		return
 	}
@@ -325,6 +361,9 @@ func (d *statusDotWidget) showTip(ctx widget.Context) {
 	d.tip = tip
 	d.tipOpen = true
 	om.PushOverlay(tip, func() { d.hideTip(ctx) })
+	if d.tipState != nil {
+		d.tipState.tooltip = tooltipState{open: true, owner: d, tip: tip}
+	}
 }
 
 // hideTip removes the tooltip overlay.
@@ -335,6 +374,9 @@ func (d *statusDotWidget) hideTip(ctx widget.Context) {
 	d.tipOpen = false
 	if om := ctx.OverlayManager(); om != nil && d.tip != nil {
 		om.RemoveOverlay(d.tip)
+	}
+	if d.tipState != nil && d.tipState.tooltip.owner == d {
+		d.tipState.tooltip = tooltipState{}
 	}
 	d.tip = nil
 }

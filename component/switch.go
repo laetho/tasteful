@@ -162,12 +162,17 @@ func (s *switchWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		s.label.Color(color).Draw(ctx, canvas)
 	}
 
-	s.SetNeedsRedraw(true)
+	if !inStampPass(ctx) {
+		s.SetNeedsRedraw(true)
+	}
 }
 
 // advance steps the knob towards its target and keeps frames coming while it
 // is still moving.
 func (s *switchWidget) advance(ctx widget.Context) {
+	if inStampPass(ctx) {
+		return
+	}
 	target := float32(0)
 	if s.cfg.on {
 		target = 1

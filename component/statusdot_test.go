@@ -217,3 +217,58 @@ func TestStatusDotNoTooltipHookWhenNotSet(t *testing.T) {
 		t.Fatal("no tooltip string must push nothing")
 	}
 }
+
+func TestStatusDotMotionReplacesStaleTooltipOnRebuild(t *testing.T) {
+	motion := NewMotionState()
+	ctx := widget.NewContext()
+	om := &overlayRecorder{}
+	ctx.SetOverlayManager(om)
+
+	build := func(c widget.Context) *statusDotWidget {
+		w, ok := StatusDot(tasteful.New(),
+			StatusDotLabel("on"),
+			StatusDotTooltip("Daemon status"),
+			StatusDotMotion(motion, "status:daemon"),
+		).(*statusDotWidget)
+		if !ok {
+			t.Fatalf("StatusDot returned %T, want *statusDotWidget", w)
+		}
+		size := w.Layout(c, geometry.Loose(geometry.Sz(300, 40)))
+		w.SetBounds(geometry.NewRect(0, 0, size.Width, size.Height))
+		return w
+	}
+
+	old := build(ctx)
+	old.showTip(ctx)
+	oldTip := om.pushed
+	if oldTip == nil {
+		t.Fatal("old dot did not push a tooltip")
+	}
+
+	// Rebuilding the tree creates a new dot with the same key. Its Layout drops
+	// the previous build's overlay so it cannot linger stale or be stacked.
+	rebuilt := build(ctx)
+	if om.removed != oldTip {
+		t.Fatalf("rebuilt dot Layout removed %p, want old tooltip %p", om.removed, oldTip)
+	}
+	if rebuilt.tipOpen {
+		t.Fatal("rebuilt dot should not claim the old overlay; hover enter reopens it")
+	}
+
+	// Replay enter pushes exactly one fresh overlay.
+	rebuilt.showTip(ctx)
+	if om.pushed == nil || om.pushed == oldTip {
+		t.Fatalf("rebuilt dot did not push a fresh tooltip (pushed=%p old=%p)", om.pushed, oldTip)
+	}
+	rebuilt.hideTip(ctx)
+	if rebuilt.tipOpen {
+		t.Fatal("tooltip did not close after leave")
+	}
+
+	// A rebuild after the tooltip closed has no stale overlay to remove.
+	om.removed = nil
+	_ = build(ctx)
+	if om.removed != nil {
+		t.Fatalf("Layout removed %p after tooltip was already closed", om.removed)
+	}
+}

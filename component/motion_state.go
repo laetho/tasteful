@@ -65,10 +65,11 @@ func NewMotionState() *MotionState {
 // holds both flavours of transition — a colour fade and a panel ratio — so a
 // key maps to exactly the transition the owning widget uses.
 type motionEntry struct {
-	kind  motionKind
-	fade  colorFadeState
-	ratio ratioState
-	pill  segmentedState
+	kind    motionKind
+	fade    colorFadeState
+	ratio   ratioState
+	pill    segmentedState
+	tooltip tooltipState
 }
 
 // motionKind distinguishes the transition flavour a key is used for.
@@ -78,6 +79,7 @@ const (
 	motionColor motionKind = iota
 	motionRatio
 	motionSegmented
+	motionTooltip
 )
 
 // Entry returns (creating if needed) the entry for key and records that the key
@@ -147,6 +149,28 @@ type segmentedState struct {
 	anim float32 // the pill's current position, in segment index space
 }
 
+// tooltipState records the overlay a keyed widget pushed for its hover tooltip
+// so a whole-tree rebuild can replace it at the rebuilt widget's new bounds
+// instead of leaving a stale overlay behind (or stacking a duplicate).
+type tooltipState struct {
+	open  bool
+	owner widget.Widget
+	tip   widget.Widget
+}
+
+// stampPassContext is implemented by a context used for a bounds-only Draw
+// pass: it needs widgets to populate their child bounds and screen origins
+// without painting or advancing transitions.
+type stampPassContext interface {
+	StampPass() bool
+}
+
+// inStampPass reports whether ctx is a bounds-only stamp Draw pass.
+func inStampPass(ctx widget.Context) bool {
+	sp, ok := ctx.(stampPassContext)
+	return ok && sp.StampPass()
+}
+
 // resolveFade eases a colour fade toward target over [tasteful.MotionFast] with
 // [tasteful.SmoothStep]. It returns true while the fade is still running, so
 // the caller can stop scheduling animation frames once it settles.
@@ -154,6 +178,9 @@ type segmentedState struct {
 // It snaps to the target on its first resolution (a freshly built widget
 // renders settled) and whenever the theme is reduced-motion.
 func resolveFade(f *colorFadeState, theme *tasteful.Theme, ctx widget.Context, target widget.Color) bool {
+	if inStampPass(ctx) {
+		return false
+	}
 	if !f.resolved {
 		f.curr, f.from, f.to, f.t = target, target, target, 1
 		f.resolved = true
