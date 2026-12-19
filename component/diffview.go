@@ -278,9 +278,10 @@ func splitDiffHeader(s string) []string {
 type DiffViewOption func(*diffViewOptions)
 
 type diffViewOptions struct {
-	context  int
-	file     string
-	maxLines int
+	context    int
+	file       string
+	maxLines   int
+	hideHeader bool
 }
 
 // DiffViewContext sets the context line count used when collapsing runs of
@@ -298,6 +299,13 @@ func DiffViewContext(n int) DiffViewOption {
 // new path). The label reports the number of files actually shown.
 func DiffViewFile(path string) DiffViewOption {
 	return func(o *diffViewOptions) { o.file = path }
+}
+
+// DiffViewHideFileHeader omits the per-file header row, for a view embedded
+// where the file is already named (a file list that shows the selected file's
+// diff below it).
+func DiffViewHideFileHeader() DiffViewOption {
+	return func(o *diffViewOptions) { o.hideHeader = true }
 }
 
 // DiffViewMaxLines truncates the rendered rows to at most n rows, appending a
@@ -432,8 +440,10 @@ func (w *DiffViewWidget) buildRows() {
 
 	for fi := range w.files {
 		f := &w.files[fi]
-		headerH := lineH + tasteful.SpaceS
-		w.rows = append(w.rows, diffViewRow{kind: diffRowFile, file: f, height: headerH})
+		if !w.opts.hideHeader {
+			headerH := lineH + tasteful.SpaceS
+			w.rows = append(w.rows, diffViewRow{kind: diffRowFile, file: f, height: headerH})
+		}
 
 		for hi := range f.Hunks {
 			hh := &f.Hunks[hi]

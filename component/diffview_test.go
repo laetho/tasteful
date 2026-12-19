@@ -489,3 +489,18 @@ func asThemeName(th *tasteful.Theme) string {
 	}
 	return "light"
 }
+
+func TestDiffViewHideFileHeader(t *testing.T) {
+	patch := "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-x\n+y\n"
+	shown := DiffView(tasteful.New(), patch)
+	hidden := DiffView(tasteful.New(), patch, DiffViewHideFileHeader())
+	ctx := widget.NewContext()
+	shown.Layout(ctx, geometry.Loose(geometry.Sz(400, 1000)))
+	hidden.Layout(ctx, geometry.Loose(geometry.Sz(400, 1000)))
+	if !hasRowKind(shown.rows, diffRowFile) || hasRowKind(hidden.rows, diffRowFile) {
+		t.Fatal("DiffViewHideFileHeader does not drop the file header row")
+	}
+	if !hasRowKind(hidden.rows, diffRowLine) {
+		t.Fatal("hiding the header dropped the lines")
+	}
+}
