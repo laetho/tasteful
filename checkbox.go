@@ -189,13 +189,13 @@ const (
 
 // defaultCheckboxColors holds the default Tasteful color scheme for checkboxes.
 var defaultCheckboxColors = checkbox.CheckboxColorScheme{
-	CheckedBg:       widget.Hex(0x6965DB),       // accent
-	CheckedFg:       widget.Hex(0xFFFFFF),       // accent-text
-	UncheckedBorder: widget.RGBA(0, 0, 0, 0.18), // input-border
-	LabelColor:      widget.Hex(0x1B1B1F),       // text
-	DisabledBg:      widget.RGBA(0.106, 0.106, 0.122, 0.12),
-	DisabledFg:      widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	FocusRing:       widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
+	CheckedBg:       accentColor(),       // accent
+	CheckedFg:       Light().AccentText,  // accent-text
+	UncheckedBorder: Light().InputBorder, // input-border
+	LabelColor:      Light().Text,        // text
+	DisabledBg:      Light().Text.WithAlpha(OpacityDisabledBg),
+	DisabledFg:      Light().Text.WithAlpha(OpacityDisabledFg),
+	FocusRing:       accentColor().WithAlpha(OpacityFocusRing),
 }
 
 // CheckboxBoxSize returns the Tasteful checkbox square size.

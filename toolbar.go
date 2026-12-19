@@ -130,8 +130,8 @@ const (
 
 // defaultToolbar colors (fallback when Theme is nil).
 var (
-	defaultToolbarBg        = widget.Hex(0xFFFFFF)
-	defaultToolbarIconColor = widget.Hex(0x1B1B1F)
+	defaultToolbarBg        = Light().Surface
+	defaultToolbarIconColor = Light().Text
 )
 
 // Compile-time check.

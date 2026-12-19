@@ -82,13 +82,13 @@ const (
 // defaultGridView colors (fallback when Theme is nil).
 var (
 	defaultGridViewColors = gridview.GridColorScheme{
-		SelectionColor: widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
-		HoverColor:     widget.RGBA(0, 0, 0, 0.04),
-		FocusColor:     widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
-		EmptyTextColor: widget.Hex(0x5C5C5C),
-		CellBackground: widget.Hex(0xFFFFFF),
+		SelectionColor: accentColor().WithAlpha(OpacitySelected),
+		HoverColor:     Light().Text.WithAlpha(OpacityRowHover),
+		FocusColor:     accentColor().WithAlpha(OpacityFocusRing),
+		EmptyTextColor: Light().TextSecondary,
+		CellBackground: Light().Surface,
 	}
-	defaultGridViewEmptyTextColor = widget.Hex(0x5C5C5C)
+	defaultGridViewEmptyTextColor = Light().TextSecondary
 )
 
 // Compile-time check.

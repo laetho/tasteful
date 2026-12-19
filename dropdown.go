@@ -162,20 +162,20 @@ const (
 
 // defaultDropdownColors holds the default Tasteful color scheme for dropdowns.
 var defaultDropdownColors = dropdown.DropdownColorScheme{
-	Background:      widget.Hex(0xFFFFFF),
-	Border:          widget.RGBA(0, 0, 0, 0.18),
-	FocusBorder:     widget.Hex(0x6965DB),
-	TextColor:       widget.Hex(0x1B1B1F),
-	PlaceholderText: widget.Hex(0x5C5C5C),
-	DisabledBg:      widget.RGBA(0.106, 0.106, 0.122, 0.06),
-	DisabledFg:      widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	MenuBg:          widget.Hex(0xFFFFFF),
-	MenuBorder:      widget.RGBA(0, 0, 0, 0.12),
-	ItemHover:       widget.Hex(0x6965DB).WithAlpha(OpacityHover),
-	ItemSelected:    widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
-	ItemDisabled:    widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	ChevronColor:    widget.Hex(0x5C5C5C),
-	FocusRing:       widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
+	Background:      Light().Surface,
+	Border:          Light().InputBorder,
+	FocusBorder:     accentColor(),
+	TextColor:       Light().Text,
+	PlaceholderText: Light().TextSecondary,
+	DisabledBg:      Light().Text.WithAlpha(OpacitySubtle),
+	DisabledFg:      Light().Text.WithAlpha(OpacityDisabledFg),
+	MenuBg:          Light().Surface,
+	MenuBorder:      Light().Divider,
+	ItemHover:       accentColor().WithAlpha(OpacityHover),
+	ItemSelected:    accentColor().WithAlpha(OpacitySelected),
+	ItemDisabled:    Light().Text.WithAlpha(OpacityDisabledFg),
+	ChevronColor:    Light().TextSecondary,
+	FocusRing:       accentColor().WithAlpha(OpacityFocusRing),
 }
 
 // Compile-time check.

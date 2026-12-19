@@ -172,18 +172,18 @@ const (
 
 // defaultMenuColors holds the default Tasteful color scheme for menus.
 var defaultMenuColors = menu.MenuColorScheme{
-	BarBackground:    widget.Hex(0xFFFFFF),
-	BarText:          widget.Hex(0x1B1B1F),
-	BarHover:         widget.RGBA(0, 0, 0, 0.04),
-	BarActiveText:    widget.Hex(0x6965DB),
-	MenuBackground:   widget.Hex(0xFFFFFF),
-	MenuBorder:       widget.RGBA(0, 0, 0, 0.12),
-	ItemText:         widget.Hex(0x1B1B1F),
-	ItemHover:        widget.Hex(0x6965DB).WithAlpha(OpacityHover),
-	ItemDisabledText: widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	ShortcutText:     widget.Hex(0x5C5C5C),
-	SeparatorColor:   widget.RGBA(0, 0, 0, 0.12),
-	SubMenuArrow:     widget.Hex(0x5C5C5C),
+	BarBackground:    Light().Surface,
+	BarText:          Light().Text,
+	BarHover:         Light().Text.WithAlpha(OpacityRowHover),
+	BarActiveText:    accentColor(),
+	MenuBackground:   Light().Surface,
+	MenuBorder:       Light().Divider,
+	ItemText:         Light().Text,
+	ItemHover:        accentColor().WithAlpha(OpacityHover),
+	ItemDisabledText: Light().Text.WithAlpha(OpacityDisabledFg),
+	ShortcutText:     Light().TextSecondary,
+	SeparatorColor:   Light().Divider,
+	SubMenuArrow:     Light().TextSecondary,
 }
 
 // Compile-time check.

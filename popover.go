@@ -90,15 +90,15 @@ const (
 // defaultPopover colors (fallback when Theme is nil).
 var (
 	defaultPopoverColors = popover.PopoverColorScheme{
-		Background: widget.Hex(0xFFFFFF),
-		Border:     widget.RGBA(0, 0, 0, 0.12),
-		Shadow:     widget.RGBA(0, 0, 0, 0.15),
+		Background: Light().Surface,
+		Border:     Light().Divider,
+		Shadow:     Light().Backdrop,
 		ShadowBlur: ElevationOverlay.Blur,
 	}
 	defaultTooltipColors = popover.TooltipColorScheme{
-		Background: widget.Hex(0x1B1B1F),
-		TextColor:  widget.Hex(0xFFFFFF),
-		Border:     widget.Hex(0x1B1B1F),
+		Background: Light().Text,
+		TextColor:  Light().Surface,
+		Border:     Light().Text,
 	}
 )
 

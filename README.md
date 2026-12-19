@@ -1,6 +1,6 @@
 # Tasteful Component Design System for gogpu/ui
 
-A component design system for [`gogpu/ui`](https://github.com/gogpu/ui): a violet accent, soft purple
+A component design system for [`gogpu/ui`](https://github.com/gogpu/ui): an Oxide-neutral palette with the Dramasearch green accent, near-neutral surfaces,
 surfaces, and a compact Assistant type scale for desktop apps.
 
 Design tokens and component metadata are declared in CUE, then rendered to documentation and an
@@ -71,8 +71,8 @@ overrides the default Tasteful painter.
 
 ## The Tasteful design language
 
-- **Accent:** violet — `#6965DB` (light) / `#A8A5FF` (dark).
-- **Surfaces:** soft purple-tinted greys, with a violet `row-selected` highlight.
+- **Accent:** Dramasearch green — `#1F5F4A` (light) / `#8FD3B8` (dark).
+- **Surfaces:** Oxide neutrals, with a soft green `row-selected` highlight.
 - **Type:** the `Assistant` font family at a 13px base size.
 - **Radii:** buttons/inputs 6px, cards 8px, modals 12px, pills `full`.
 - **Spacing:** a shared `SpaceXXS`…`SpaceXXXL` scale (2/4/8/16/24/32/48/64) in `spacing.go`.

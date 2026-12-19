@@ -110,9 +110,9 @@ const (
 
 // defaultTitleBar colors (fallback when Theme is nil).
 var (
-	defaultTitleBarBg           = widget.Hex(0xFFFFFF)
-	defaultTitleBarControlFg    = widget.Hex(0x1B1B1F)
-	defaultTitleBarCloseHoverBg = widget.Hex(0xE5484D)
+	defaultTitleBarBg           = Light().Surface
+	defaultTitleBarControlFg    = Light().Text
+	defaultTitleBarCloseHoverBg = Light().Danger
 )
 
 // Compile-time check.

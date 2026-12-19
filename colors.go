@@ -90,85 +90,95 @@ type ColorScheme struct {
 
 // Light returns the Tasteful light color scheme.
 //
-// Values follow the light scheme of the design language.
+// Neutrals follow the Oxide design-system neutral scale; the accent is the
+// Dramasearch light accent (#1F5F4A); the semantic status colours come from
+// the Oxide green / yellow / red scales. Values were verified against the
+// Oxide OKLCH tokens converted to sRGB.
 func Light() ColorScheme {
 	return ColorScheme{
-		Background:     widget.Hex(0xFFFFFF),
-		Surface:        widget.Hex(0xE6E6EF), // card-bg
-		SurfaceVariant: widget.Hex(0xF4F4F8), // control-bg
-		SurfaceHover:   widget.Hex(0xECECF4), // row-hover
-		CardHover:      widget.Hex(0xD9D9E5), // card-hover
+		Background:     widget.Hex(0xFBFBF9),
+		Surface:        widget.Hex(0xEEEEEE), // neutral-1100
+		SurfaceVariant: widget.Hex(0xF7F7F7), // neutral-1200
+		SurfaceHover:   widget.Hex(0xEEEEEE), // neutral-1100
+		CardHover:      widget.Hex(0xE6E6E6), // neutral-1000
 
-		Text:            widget.Hex(0x1B1B1F),
-		TextSecondary:   widget.Hex(0x5C5C5C),
-		Accent:          widget.Hex(0x6965DB),
-		AccentStrong:    widget.Hex(0x5B57D1),
+		Text:            widget.Hex(0x1B1B19),
+		TextSecondary:   widget.Hex(0x6A6A63),
+		Accent:          widget.Hex(0x1F5F4A),
+		AccentStrong:    widget.Hex(0x174A3A),
 		AccentText:      widget.Hex(0xFFFFFF),
-		RowSelected:     widget.Hex(0xD7D5FF),
-		RowSelectedText: widget.Hex(0x030064),
+		RowSelected:     widget.Hex(0xEAF2EE),
+		RowSelectedText: widget.Hex(0x123B2E),
 
-		Danger:       widget.Hex(0xC92A2A),
-		DangerBg:     widget.Hex(0xFFF0F0),
-		DangerBorder: widget.RGBA(0.851, 0.545, 0.518, 0.9),
+		Danger:       widget.Hex(0x97373B),                   // oxide red-500
+		DangerBg:     widget.Hex(0xFFE8EA),                   // oxide red-1300
+		DangerBorder: widget.RGBA(0.737, 0.286, 0.325, 0.60), // oxide red-600 @ 0.6
 
-		InputBg:         widget.RGBA(0, 0, 0, 0.04),
+		InputBg:         widget.RGBA(0, 0, 0, 0.03),
 		InputBorder:     widget.RGBA(0, 0, 0, 0.5),
-		ControlBg:       widget.Hex(0xF4F4F8),
-		ModalBg:         widget.Hex(0xFFFFFF),
-		Chrome:          widget.Hex(0xFFFFFF),
+		ControlBg:       widget.Hex(0xF7F7F7), // neutral-1200
+		ModalBg:         widget.Hex(0xFDFDFD), // neutral-1300
+		Chrome:          widget.Hex(0xFBFBF9),
 		Backdrop:        widget.RGBA(0, 0, 0, 0.35),
 		ThumbnailBorder: widget.RGBA(0, 0, 0, 0.15),
-		Divider:         widget.RGBA(0, 0, 0, 0.13),
+		Divider:         widget.Hex(0xE4E3DC),
 		SwitchOff:       widget.RGBA(0, 0, 0, 0.32),
 		SwitchThumb:     widget.Hex(0xFFFFFF),
-		FramePurple:     widget.Hex(0x7048E8),
-		FramePurpleSoft: widget.RGBA(0.439, 0.282, 0.910, 0.12),
+		FramePurple:     widget.Hex(0x8F5CAD), // oxide purple-600
+		FramePurpleSoft: widget.RGBA(0.561, 0.361, 0.678, 0.12),
 
-		SyncOK:    widget.Hex(0x2B8A3E),
-		SyncBusy:  widget.Hex(0xB45309),
-		SyncError: widget.Hex(0xC92A2A),
+		SyncOK:    widget.Hex(0x007455), // oxide green-500
+		SyncBusy:  widget.Hex(0x9A6C00), // oxide yellow-600
+		SyncError: widget.Hex(0x97373B), // oxide red-500
 	}
 }
 
+// accentColor returns the default accent used by painter colour schemes when no
+// Theme is supplied. Every painter fallback reads the accent through this single
+// function so the no-theme defaults cannot drift from the base palette.
+func accentColor() widget.Color { return Light().Accent }
+
 // Dark returns the Tasteful dark color scheme.
 //
-// Values follow the dark scheme
-// block in frontend/src/index.css. HSL values are converted to hex.
+// Neutrals follow the Oxide neutral scale; the accent is the Dramasearch dark
+// accent (#8FD3B8) with its strong state on Oxide green-1100; the semantic
+// status colours come from the Oxide green / yellow / red 800 steps so they
+// read as glowing UI status on the near-black surfaces.
 func Dark() ColorScheme {
 	return ColorScheme{
-		Background:     widget.Hex(0x121212),
-		Surface:        widget.Hex(0x34333D), // hsl(245,9%,22%) card-bg
-		SurfaceVariant: widget.Hex(0x34333D), // hsl(245,9%,22%) control-bg
-		SurfaceHover:   widget.Hex(0x34333D), // hsl(245,9%,22%) row-hover
-		CardHover:      widget.Hex(0x3F3E4C), // hsl(245,10%,27%) card-hover
+		Background:     widget.Hex(0x0B0E12), // neutral-0
+		Surface:        widget.Hex(0x1F2124), // neutral-200
+		SurfaceVariant: widget.Hex(0x1F2124), // neutral-200
+		SurfaceHover:   widget.Hex(0x303235), // neutral-300
+		CardHover:      widget.Hex(0x303235), // neutral-300
 
-		Text:            widget.Hex(0xE3E3E8),
-		TextSecondary:   widget.Hex(0xB8B8B8),
-		Accent:          widget.Hex(0xA8A5FF),
-		AccentStrong:    widget.Hex(0xBEB9FF),
-		AccentText:      widget.Hex(0x121212),
-		RowSelected:     widget.Hex(0x48467A),
-		RowSelectedText: widget.Hex(0xE0DFFF),
+		Text:            widget.Hex(0xDEDEDE), // neutral-900
+		TextSecondary:   widget.Hex(0xA3A4A5), // neutral-700
+		Accent:          widget.Hex(0x8FD3B8),
+		AccentStrong:    widget.Hex(0xA3EFCB), // oxide green-1100
+		AccentText:      widget.Hex(0x0B0E12),
+		RowSelected:     widget.Hex(0x1C2621),
+		RowSelectedText: widget.Hex(0xDEF5E9), // oxide green-1300
 
-		Danger:       widget.Hex(0xFFA8A5),
-		DangerBg:     widget.RGBA(1.0, 0.659, 0.647, 0.12),
-		DangerBorder: widget.RGBA(1.0, 0.659, 0.647, 0.4),
+		Danger:       widget.Hex(0xFF6785),                 // oxide red-800
+		DangerBg:     widget.RGBA(1.0, 0.404, 0.522, 0.12), // oxide red-800 @ 0.12
+		DangerBorder: widget.RGBA(1.0, 0.404, 0.522, 0.40), // oxide red-800 @ 0.4
 
-		InputBg:         widget.Hex(0x1A1A1E), // hsl(240,8%,11%)
-		InputBorder:     widget.RGBA(1, 1, 1, 0.5),
-		ControlBg:       widget.Hex(0x34333D), // hsl(245,9%,22%)
-		ModalBg:         widget.Hex(0x232329),
-		Chrome:          widget.Hex(0x232329),
+		InputBg:         widget.Hex(0x181A1D), // neutral-100
+		InputBorder:     widget.Hex(0x818284), // neutral-600
+		ControlBg:       widget.Hex(0x1F2124), // neutral-200
+		ModalBg:         widget.Hex(0x131519), // neutral-50
+		Chrome:          widget.Hex(0x131519), // neutral-50
 		Backdrop:        widget.RGBA(0, 0, 0, 0.5),
 		ThumbnailBorder: widget.RGBA(1, 1, 1, 0.2),
-		Divider:         widget.Hex(0x55545F), // tuned for ≥1.5:1 on Surface/Chrome
-		SwitchOff:       widget.Hex(0x131316), // hsl(240,7%,8%)
+		Divider:         widget.Hex(0x303235), // neutral-300
+		SwitchOff:       widget.Hex(0x131519), // neutral-50
 		SwitchThumb:     widget.Hex(0xE3E3E8),
-		FramePurple:     widget.Hex(0x9775FA),
-		FramePurpleSoft: widget.RGBA(0.592, 0.459, 0.980, 0.16),
+		FramePurple:     widget.Hex(0xC58AFF), // oxide purple-800
+		FramePurpleSoft: widget.RGBA(0.773, 0.541, 1.0, 0.16),
 
-		SyncOK:    widget.Hex(0x2F9E44),
-		SyncBusy:  widget.Hex(0xF59F00),
-		SyncError: widget.Hex(0xE03131),
+		SyncOK:    widget.Hex(0x00D892), // oxide green-800
+		SyncBusy:  widget.Hex(0xFEBB55), // oxide yellow-800
+		SyncError: widget.Hex(0xFF6785), // oxide red-800
 	}
 }

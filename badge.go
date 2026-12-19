@@ -75,10 +75,10 @@ func (p BadgePainter) PaintBadge(canvas widget.Canvas, ps badge.PaintState) {
 
 // defaultBadgeColors holds the default Tasteful color scheme for badges.
 var defaultBadgeColors = badge.BadgeColorScheme{
-	Background:         widget.Hex(0xC92A2A), // danger
-	Label:              widget.Hex(0xFFFFFF), // accent-text
-	DisabledBackground: widget.RGBA(0.106, 0.106, 0.122, 0.12),
-	DisabledLabel:      widget.RGBA(0.106, 0.106, 0.122, 0.38),
+	Background:         Light().Danger,
+	Label:              Light().AccentText,
+	DisabledBackground: Light().Text.WithAlpha(OpacityDisabledBg),
+	DisabledLabel:      Light().Text.WithAlpha(OpacityDisabledFg),
 }
 
 // badgeFontSize is the count label font size.

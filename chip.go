@@ -114,13 +114,13 @@ const (
 
 // defaultChipColors holds the default Tasteful color scheme for chips.
 var defaultChipColors = chip.ChipColorScheme{
-	Background:         widget.Hex(0xFFFFFF),
-	Border:             widget.RGBA(0, 0, 0, 0.18),
-	Label:              widget.Hex(0x1B1B1F),
-	SelectedBackground: widget.Hex(0x6965DB),
-	SelectedLabel:      widget.Hex(0xFFFFFF),
-	DisabledBackground: widget.RGBA(0.106, 0.106, 0.122, 0.12),
-	DisabledLabel:      widget.RGBA(0.106, 0.106, 0.122, 0.38),
+	Background:         Light().Surface,
+	Border:             Light().InputBorder,
+	Label:              Light().Text,
+	SelectedBackground: accentColor(),
+	SelectedLabel:      Light().AccentText,
+	DisabledBackground: Light().Text.WithAlpha(OpacityDisabledBg),
+	DisabledLabel:      Light().Text.WithAlpha(OpacityDisabledFg),
 }
 
 // ChipFontSize returns the chip label font size.

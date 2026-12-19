@@ -13,39 +13,39 @@ import (
 
 func TestLightScheme(t *testing.T) {
 	c := Light()
-	if c.Background != widget.Hex(0xFFFFFF) {
-		t.Errorf("Background = %v, want white", c.Background)
+	if c.Background != widget.Hex(0xFBFBF9) {
+		t.Errorf("Background = %v, want #FBFBF9", c.Background)
 	}
-	if c.Accent != widget.Hex(0x6965DB) {
-		t.Errorf("Accent = %v, want #6965DB", c.Accent)
+	if c.Accent != widget.Hex(0x1F5F4A) {
+		t.Errorf("Accent = %v, want #1F5F4A", c.Accent)
 	}
-	if c.AccentStrong != widget.Hex(0x5B57D1) {
-		t.Errorf("AccentStrong = %v, want #5B57D1", c.AccentStrong)
+	if c.AccentStrong != widget.Hex(0x174A3A) {
+		t.Errorf("AccentStrong = %v, want #174A3A", c.AccentStrong)
 	}
-	if c.Danger != widget.Hex(0xC92A2A) {
-		t.Errorf("Danger = %v, want #C92A2A", c.Danger)
+	if c.Danger != widget.Hex(0x97373B) {
+		t.Errorf("Danger = %v, want #97373B", c.Danger)
 	}
-	if c.Text != widget.Hex(0x1B1B1F) {
-		t.Errorf("Text = %v, want #1B1B1F", c.Text)
+	if c.Text != widget.Hex(0x1B1B19) {
+		t.Errorf("Text = %v, want #1B1B19", c.Text)
 	}
-	if c.SyncOK != widget.Hex(0x2B8A3E) {
-		t.Errorf("SyncOK = %v, want #2B8A3E", c.SyncOK)
+	if c.SyncOK != widget.Hex(0x007455) {
+		t.Errorf("SyncOK = %v, want #007455", c.SyncOK)
 	}
 }
 
 func TestDarkScheme(t *testing.T) {
 	c := Dark()
-	if c.Background != widget.Hex(0x121212) {
-		t.Errorf("Background = %v, want #121212", c.Background)
+	if c.Background != widget.Hex(0x0B0E12) {
+		t.Errorf("Background = %v, want #0B0E12", c.Background)
 	}
-	if c.Accent != widget.Hex(0xA8A5FF) {
-		t.Errorf("Accent = %v, want #A8A5FF", c.Accent)
+	if c.Accent != widget.Hex(0x8FD3B8) {
+		t.Errorf("Accent = %v, want #8FD3B8", c.Accent)
 	}
-	if c.Text != widget.Hex(0xE3E3E8) {
-		t.Errorf("Text = %v, want #E3E3E8", c.Text)
+	if c.Text != widget.Hex(0xDEDEDE) {
+		t.Errorf("Text = %v, want #DEDEDE", c.Text)
 	}
-	if c.Danger != widget.Hex(0xFFA8A5) {
-		t.Errorf("Danger = %v, want #FFA8A5", c.Danger)
+	if c.Danger != widget.Hex(0xFF6785) {
+		t.Errorf("Danger = %v, want #FF6785", c.Danger)
 	}
 }
 
@@ -154,13 +154,13 @@ func TestButtonPainterColors(t *testing.T) {
 	// Light theme resolves accent-filled button.
 	p := ButtonPainter{Theme: New()}
 	cs := p.resolveColors()
-	if cs.FilledBg != widget.Hex(0x6965DB) {
+	if cs.FilledBg != widget.Hex(0x1F5F4A) {
 		t.Errorf("FilledBg = %v, want accent", cs.FilledBg)
 	}
 	if cs.FilledFg != widget.Hex(0xFFFFFF) {
 		t.Errorf("FilledFg = %v, want accent-text", cs.FilledFg)
 	}
-	if cs.TonalBg != widget.Hex(0xD7D5FF) {
+	if cs.TonalBg != widget.Hex(0xEAF2EE) {
 		t.Errorf("TonalBg = %v, want row-selected", cs.TonalBg)
 	}
 }

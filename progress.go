@@ -126,11 +126,11 @@ func drawArc(canvas widget.Canvas, center geometry.Point, radius float32,
 
 // defaultProgressColors holds the default Tasteful color scheme for progress.
 var defaultProgressColors = progress.ProgressColorScheme{
-	Indicator:         widget.Hex(0x6965DB), // accent
-	Track:             widget.Hex(0xF4F4F8), // control-bg
-	Label:             widget.Hex(0x1B1B1F), // text
-	DisabledIndicator: widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	DisabledTrack:     widget.RGBA(0.106, 0.106, 0.122, 0.12),
+	Indicator:         accentColor(), // accent
+	Track:             Light().Text.WithAlpha(progressTrackAlpha),
+	Label:             Light().Text,
+	DisabledIndicator: Light().Text.WithAlpha(OpacityDisabledFg),
+	DisabledTrack:     Light().Text.WithAlpha(OpacityDisabledBg),
 }
 
 // progressFontSize is the label font size and progressTrackAlpha the track tint.

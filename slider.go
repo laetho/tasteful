@@ -194,14 +194,14 @@ const (
 
 // defaultSliderColors holds the default Tasteful color scheme for sliders.
 var defaultSliderColors = slider.SliderColorScheme{
-	ActiveTrack:   widget.Hex(0x6965DB),
-	InactiveTrack: widget.RGBA(0, 0, 0, 0.18),
-	Thumb:         widget.Hex(0x6965DB),
-	ThumbBorder:   widget.Hex(0x6965DB),
-	FocusRing:     widget.Hex(0x6965DB).WithAlpha(0.7),
-	DisabledTrack: widget.RGBA(0.106, 0.106, 0.122, 0.12),
-	DisabledThumb: widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	MarkColor:     widget.Hex(0x5C5C5C),
+	ActiveTrack:   accentColor(),
+	InactiveTrack: Light().InputBorder,
+	Thumb:         accentColor(),
+	ThumbBorder:   accentColor(),
+	FocusRing:     accentColor().WithAlpha(OpacityFocusRing),
+	DisabledTrack: Light().Text.WithAlpha(OpacityDisabledBg),
+	DisabledThumb: Light().Text.WithAlpha(OpacityDisabledFg),
+	MarkColor:     Light().TextSecondary,
 }
 
 // SliderThumbRadius returns the thumb circle radius.

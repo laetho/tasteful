@@ -272,16 +272,16 @@ func (p ButtonPainter) fontSize(s button.Size) float32 {
 // defaultColors holds the default Tasteful color scheme for buttons.
 // Used as a fallback when no Theme is provided.
 var defaultColors = button.ButtonColorScheme{
-	FilledBg:       widget.Hex(0x6965DB),       // accent
-	FilledFg:       widget.Hex(0xFFFFFF),       // accent-text
-	OutlinedBorder: widget.RGBA(0, 0, 0, 0.18), // input-border
-	TextBgHover:    widget.RGBA(0.412, 0.396, 0.859, 0.08),
-	TonalBg:        widget.Hex(0xD7D5FF), // row-selected
-	TonalFg:        widget.Hex(0x030064), // row-selected-text
-	Primary:        widget.Hex(0x6965DB), // accent
-	DisabledBg:     widget.RGBA(0.106, 0.106, 0.122, 0.12),
-	DisabledFg:     widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	FocusRing:      widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
+	FilledBg:       accentColor(), // accent
+	FilledFg:       Light().AccentText,
+	OutlinedBorder: Light().InputBorder,
+	TextBgHover:    accentColor().WithAlpha(OpacityHover),
+	TonalBg:        Light().RowSelected,
+	TonalFg:        Light().RowSelectedText,
+	Primary:        accentColor(),
+	DisabledBg:     Light().Text.WithAlpha(OpacityDisabledBg),
+	DisabledFg:     Light().Text.WithAlpha(OpacityDisabledFg),
+	FocusRing:      accentColor().WithAlpha(OpacityFocusRing),
 }
 
 // Tasteful drawing constants.

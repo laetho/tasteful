@@ -203,9 +203,9 @@ const (
 
 // defaultLineChart colors (fallback when Theme is nil).
 var (
-	defaultLineChartBg    = widget.Hex(0xFFFFFF)
-	defaultLineChartGrid  = widget.RGBA(0, 0, 0, 0.12)
-	defaultLineChartLabel = widget.Hex(0x5C5C5C)
+	defaultLineChartBg    = Light().Surface
+	defaultLineChartGrid  = Light().Divider
+	defaultLineChartLabel = Light().TextSecondary
 )
 
 // Compile-time check.

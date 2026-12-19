@@ -113,13 +113,13 @@ const (
 
 // defaultDocking colors (fallback when Theme is nil).
 var defaultDockingColors = docking.ZoneColorScheme{
-	TabBarBackground:    widget.Hex(0xFFFFFF),
-	ActiveTabText:       widget.Hex(0x6965DB),
-	InactiveTabText:     widget.Hex(0x5C5C5C),
-	ActiveTabBackground: widget.Hex(0x6965DB),
-	HoverBackground:     widget.RGBA(0, 0, 0, 0.04),
-	Border:              widget.RGBA(0, 0, 0, 0.12),
-	CloseButton:         widget.Hex(0x5C5C5C),
+	TabBarBackground:    Light().Surface,
+	ActiveTabText:       accentColor(),
+	InactiveTabText:     Light().TextSecondary,
+	ActiveTabBackground: accentColor(),
+	HoverBackground:     Light().Text.WithAlpha(OpacityRowHover),
+	Border:              Light().Divider,
+	CloseButton:         Light().TextSecondary,
 }
 
 // Compile-time check.

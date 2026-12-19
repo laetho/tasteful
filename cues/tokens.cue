@@ -9,129 +9,129 @@ Tokens: {
 	colors: {
 		background: #Color & {
 			name:        "background"
-			light:       "#FFFFFF"
-			dark:        "#121212"
+			light:       "#FBFBF9"
+			dark:        "#0B0E12"
 			description: "Application canvas / window background."
 		}
 		surface: #Color & {
 			name:        "surface"
-			light:       "#E6E6EF"
-			dark:        "#34333D"
-			description: "Default card / panel surface color."
+			light:       "#EEEEEE"
+			dark:        "#1F2124"
+			description: "Default card / panel surface color. Oxide neutral-1100 / neutral-200."
 		}
 		surfaceVariant: #Color & {
 			name:        "surfaceVariant"
-			light:       "#F4F4F8"
-			dark:        "#34333D"
-			description: "Subtle surface for controls and secondary panels."
+			light:       "#F7F7F7"
+			dark:        "#1F2124"
+			description: "Subtle surface for controls and secondary panels. Oxide neutral-1200 / neutral-200."
 		}
 		surfaceHover: #Color & {
 			name:        "surfaceHover"
-			light:       "#ECECF4"
-			dark:        "#34333D"
-			description: "Hover state for rows and list items."
+			light:       "#EEEEEE"
+			dark:        "#303235"
+			description: "Hover state for rows and list items. Oxide neutral-1100 / neutral-300."
 		}
 		cardHover: #Color & {
 			name:        "cardHover"
-			light:       "#D9D9E5"
-			dark:        "#3F3E4C"
-			description: "Hover state for cards."
+			light:       "#E6E6E6"
+			dark:        "#303235"
+			description: "Hover state for cards. Oxide neutral-1000 / neutral-300."
 		}
 		text: #Color & {
 			name:        "text"
-			light:       "#1B1B1F"
-			dark:        "#E3E3E8"
+			light:       "#1B1B19"
+			dark:        "#DEDEDE"
 			description: "Primary text / icon color on surfaces."
 		}
 		textSecondary: #Color & {
 			name:        "textSecondary"
-			light:       "#5C5C5C"
-			dark:        "#B8B8B8"
-			description: "Muted secondary text color."
+			light:       "#6A6A63"
+			dark:        "#A3A4A5"
+			description: "Muted secondary text color. Oxide neutral-700."
 		}
 		accent: #Color & {
 			name:        "accent"
-			light:       "#6965DB"
-			dark:        "#A8A5FF"
-			description: "Primary brand color (violet)."
+			light:       "#1F5F4A"
+			dark:        "#8FD3B8"
+			description: "Primary brand color (Dramasearch green)."
 		}
 		accentStrong: #Color & {
 			name:        "accentStrong"
-			light:       "#5B57D1"
-			dark:        "#BEB9FF"
-			description: "Darker/lighter accent for emphasis and active states."
+			light:       "#174A3A"
+			dark:        "#A3EFCB"
+			description: "Darker/lighter accent for emphasis and active states. Oxide green-1100 in dark."
 		}
 		accentText: #Color & {
 			name:        "accentText"
 			light:       "#FFFFFF"
-			dark:        "#121212"
+			dark:        "#0B0E12"
 			description: "Foreground color rendered on top of accent."
 		}
 		rowSelected: #Color & {
 			name:        "rowSelected"
-			light:       "#D7D5FF"
-			dark:        "#48467A"
+			light:       "#EAF2EE"
+			dark:        "#1C2621"
 			description: "Background of a selected row / tree item."
 		}
 		rowSelectedText: #Color & {
 			name:        "rowSelectedText"
-			light:       "#030064"
-			dark:        "#E0DFFF"
-			description: "Foreground color of a selected row."
+			light:       "#123B2E"
+			dark:        "#DEF5E9"
+			description: "Foreground color of a selected row. Oxide green-1300 in dark."
 		}
 		danger: #Color & {
 			name:        "danger"
-			light:       "#C92A2A"
-			dark:        "#FFA8A5"
-			description: "Error / destructive color."
+			light:       "#97373B"
+			dark:        "#FF6785"
+			description: "Error / destructive color. Oxide red-500 / red-800."
 		}
 		dangerBg: #Color & {
 			name:        "dangerBg"
-			light:       "#FFF0F0"
-			dark:        "#FFA8A51F"
-			description: "Tinted background for danger surfaces."
+			light:       "#FFE8EA"
+			dark:        "#FF67851F"
+			description: "Tinted background for danger surfaces. Oxide red-1300, or red-800 at 0.12 in dark."
 		}
 		dangerBorder: #Color & {
 			name:        "dangerBorder"
-			light:       "#D98B84E6"
-			dark:        "#FFA8A566"
-			description: "Border color of danger surfaces."
+			light:       "#BC495399"
+			dark:        "#FF678566"
+			description: "Border color of danger surfaces. Oxide red-600 at 0.6, or red-800 at 0.4 in dark."
 		}
 		inputBg: #Color & {
 			name:        "inputBg"
-			light:       "#0000000A"
-			dark:        "#1A1A1E"
-			description: "Background of text inputs."
+			light:       "#00000008"
+			dark:        "#181A1D"
+			description: "Background of text inputs. Oxide neutral-100 in dark."
 		}
 		inputBorder: #Color & {
 			name:        "inputBorder"
 			light:       "#00000080"
-			dark:        "#FFFFFF80"
-			description: "Border color of text inputs. Tuned to ≥3:1 against the input surface (WCAG 1.4.11)."
+			dark:        "#818284"
+			description: "Border color of text inputs. Tuned to ≥3:1 against the input surface (WCAG 1.4.11). Oxide neutral-600 in dark."
 		}
 		controlBg: #Color & {
 			name:        "controlBg"
-			light:       "#F4F4F8"
-			dark:        "#34333D"
+			light:       "#F7F7F7"
+			dark:        "#1F2124"
 			description: "Background of interactive controls (segmented, etc.)."
 		}
 		modalBg: #Color & {
 			name:        "modalBg"
-			light:       "#FFFFFF"
-			dark:        "#232329"
-			description: "Background of modal dialogs."
+			light:       "#FDFDFD"
+			dark:        "#131519"
+			description: "Background of modal dialogs. Oxide neutral-1300 / neutral-50."
 		}
 		divider: #Color & {
 			name:        "divider"
-			light:       "#00000021"
-			dark:        "#55545F"
-			description: "Color of thin separators. Tuned to ≥1.5:1 against the dark Surface so rules read on cards."
+			light:       "#E4E3DC"
+			dark:        "#303235"
+			description: "Color of thin separators. Oxide neutral-300 in dark."
 		}
 		switchOff: #Color & {
 			name:        "switchOff"
 			light:       "#00000052"
-			dark:        "#131316"
-			description: "Track color of an off switch."
+			dark:        "#131519"
+			description: "Track color of an off switch. Oxide neutral-50 in dark."
 		}
 		switchThumb: #Color & {
 			name:        "switchThumb"
@@ -141,9 +141,9 @@ Tokens: {
 		}
 		chrome: #Color & {
 			name:        "chrome"
-			light:       "#FFFFFF"
-			dark:        "#232329"
-			description: "Background of application chrome: sidebars, rails and window frames."
+			light:       "#FBFBF9"
+			dark:        "#131519"
+			description: "Background of application chrome: sidebars, rails and window frames. Oxide neutral-50 in dark."
 		}
 		backdrop: #Color & {
 			name:        "backdrop"
@@ -159,33 +159,33 @@ Tokens: {
 		}
 		framePurple: #Color & {
 			name:        "framePurple"
-			light:       "#7048E8"
-			dark:        "#9775FA"
-			description: "Accent used for slide framing handles."
+			light:       "#8F5CAD"
+			dark:        "#C58AFF"
+			description: "Accent used for slide framing handles. Oxide purple-600 / purple-800."
 		}
 		framePurpleSoft: #Color & {
 			name:        "framePurpleSoft"
-			light:       "#7048E81F"
-			dark:        "#9775FA29"
-			description: "Tinted background for slide frames."
+			light:       "#8F5CAD1F"
+			dark:        "#C58AFF29"
+			description: "Tinted background for slide frames. Oxide purple at 0.12 light / 0.16 dark."
 		}
 		syncOK: #Color & {
 			name:        "syncOK"
-			light:       "#2B8A3E"
-			dark:        "#2F9E44"
-			description: "Healthy sync status."
+			light:       "#007455"
+			dark:        "#00D892"
+			description: "Healthy sync status. Oxide green-500 / green-800."
 		}
 		syncBusy: #Color & {
 			name:        "syncBusy"
-			light:       "#B45309"
-			dark:        "#F59F00"
-			description: "Busy / in-progress sync status."
+			light:       "#9A6C00"
+			dark:        "#FEBB55"
+			description: "Busy / in-progress sync status. Oxide yellow-600 / yellow-800."
 		}
 		syncError: #Color & {
 			name:        "syncError"
-			light:       "#C92A2A"
-			dark:        "#E03131"
-			description: "Failed sync status."
+			light:       "#97373B"
+			dark:        "#FF6785"
+			description: "Failed sync status. Oxide red-500 / red-800."
 		}
 	}
 

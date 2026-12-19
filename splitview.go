@@ -89,10 +89,10 @@ const (
 
 // defaultSplitView colors (fallback when Theme is nil).
 var defaultSplitViewColors = splitview.DividerColorScheme{
-	Divider:      widget.RGBA(0, 0, 0, 0.12),
-	DividerHover: widget.RGBA(0.106, 0.106, 0.122, 0.12),
-	DividerDrag:  widget.Hex(0x6965DB).WithAlpha(splitViewDragAlpha),
-	Handle:       widget.Hex(0x6965DB),
+	Divider:      Light().Divider,
+	DividerHover: Light().Text.WithAlpha(OpacitySelected),
+	DividerDrag:  accentColor().WithAlpha(splitViewDragAlpha),
+	Handle:       accentColor(),
 }
 
 // Compile-time check.

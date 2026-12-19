@@ -2,9 +2,10 @@
 // theme and component painters.
 //
 // Tasteful is a compact desktop-app design language. Its look
-// is defined by a fixed token palette — a violet accent (#6965DB light /
-// #A8A5FF dark), soft purple surfaces, subtle dividers, and a compact 13px
-// Assistant type scale — rather than a seed-derived scheme.
+// is defined by a fixed token palette — an Oxide-neutral base with the
+// Dramasearch green accent (#1F5F4A light / #8FD3B8 dark), near-neutral
+// surfaces, subtle dividers, and a compact 13px Assistant type scale —
+// rather than a seed-derived scheme.
 //
 // # Usage
 //

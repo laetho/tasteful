@@ -81,11 +81,11 @@ func (p ProgressBarPainter) PaintProgressBar(canvas widget.Canvas, state progres
 
 // defaultProgressBarColors holds the default Tasteful color scheme for progress bars.
 var defaultProgressBarColors = progressbar.ProgressBarColorScheme{
-	Bar:           widget.Hex(0x6965DB),
-	Track:         widget.RGBA(0, 0, 0, 0.18),
-	Label:         widget.Hex(0xFFFFFF),
-	DisabledBar:   widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	DisabledTrack: widget.RGBA(0.106, 0.106, 0.122, 0.12),
+	Bar:           accentColor(),
+	Track:         Light().InputBorder,
+	Label:         Light().AccentText,
+	DisabledBar:   Light().Text.WithAlpha(OpacityDisabledFg),
+	DisabledTrack: Light().Text.WithAlpha(OpacityDisabledBg),
 }
 
 // progressBarFontSize is the label font size.

@@ -1,6 +1,6 @@
 # Tasteful Component Design System for `gogpu/ui`
 
-A component design system for `gogpu/ui`: a violet accent, soft purple surfaces, and a compact Assistant type scale.
+A component design system for `gogpu/ui`: an Oxide-neutral palette with the Dramasearch green accent, near-neutral surfaces, and a compact Assistant type scale.
 
 Start with the [getting-started guide](getting-started.md).
 
@@ -76,7 +76,7 @@ Start with the [getting-started guide](getting-started.md).
 
 | Token | Light | Dark | Description |
 | --- | --- | --- | --- |
-| `accent` | `#6965DB` | `#A8A5FF` | Primary brand color (violet). |
+| `accent` | `#1F5F4A` | `#8FD3B8` | Primary brand color (Dramasearch green). |
 | `accentStrong` | `#5B57D1` | `#BEB9FF` | Darker/lighter accent for emphasis and active states. |
 | `accentText` | `#FFFFFF` | `#121212` | Foreground color rendered on top of accent. |
 | `backdrop` | `#00000059` | `#00000080` | Scrim behind modal dialogs. |

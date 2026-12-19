@@ -151,17 +151,17 @@ const (
 
 // defaultTextFieldColors holds the default Tasteful color scheme for text fields.
 var defaultTextFieldColors = textfield.TextFieldColorScheme{
-	Background:  widget.Hex(0xFFFFFF),
-	Border:      widget.RGBA(0, 0, 0, 0.18),
-	FocusBorder: widget.Hex(0x6965DB),
-	ErrorBorder: widget.Hex(0xE5484D),
-	TextColor:   widget.Hex(0x1B1B1F),
-	Placeholder: widget.Hex(0x5C5C5C),
-	CursorColor: widget.Hex(0x6965DB),
-	DisabledBg:  widget.RGBA(0.106, 0.106, 0.122, 0.06),
-	DisabledFg:  widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	SelectionBg: widget.Hex(0x6965DB).WithAlpha(textFieldSelectionAlpha),
-	ErrorText:   widget.Hex(0xE5484D),
+	Background:  Light().Surface,
+	Border:      Light().InputBorder,
+	FocusBorder: accentColor(),
+	ErrorBorder: Light().Danger,
+	TextColor:   Light().Text,
+	Placeholder: Light().TextSecondary,
+	CursorColor: accentColor(),
+	DisabledBg:  Light().Text.WithAlpha(OpacitySubtle),
+	DisabledFg:  Light().Text.WithAlpha(OpacityDisabledFg),
+	SelectionBg: accentColor().WithAlpha(textFieldSelectionAlpha),
+	ErrorText:   Light().Danger,
 }
 
 // ContentPadding returns the horizontal and vertical padding.

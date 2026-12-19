@@ -129,16 +129,16 @@ const (
 
 // defaultDataTable colors (fallback when Theme is nil).
 var defaultDataTableColors = datatable.TableColorScheme{
-	HeaderBackground: widget.Hex(0xF5F5F7),
-	HeaderText:       widget.Hex(0x1B1B1F),
-	RowBackground:    widget.Hex(0xFFFFFF),
-	RowAlternate:     widget.RGBA(0.106, 0.106, 0.122, 0.02),
-	SelectionColor:   widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
-	HoverColor:       widget.RGBA(0, 0, 0, 0.04),
-	FocusColor:       widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
-	CellText:         widget.Hex(0x1B1B1F),
-	Divider:          widget.RGBA(0, 0, 0, 0.12),
-	EmptyText:        widget.Hex(0x5C5C5C),
+	HeaderBackground: Light().SurfaceVariant,
+	HeaderText:       Light().Text,
+	RowBackground:    Light().Surface,
+	RowAlternate:     Light().SurfaceVariant.WithAlpha(dataTableRowAlternateAlpha),
+	SelectionColor:   accentColor().WithAlpha(OpacitySelected),
+	HoverColor:       Light().Text.WithAlpha(OpacityRowHover),
+	FocusColor:       accentColor().WithAlpha(OpacityFocusRing),
+	CellText:         Light().Text,
+	Divider:          Light().Divider,
+	EmptyText:        Light().TextSecondary,
 }
 
 // Compile-time check.

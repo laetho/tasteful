@@ -97,15 +97,15 @@ const (
 // defaultListView colors (fallback when Theme is nil).
 var (
 	defaultListViewColors = listview.ListColorScheme{
-		DividerColor:      widget.RGBA(0, 0, 0, 0.12),
-		SelectionColor:    widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
-		HoverColor:        widget.RGBA(0, 0, 0, 0.04),
-		FocusColor:        widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
-		EmptyTextColor:    widget.Hex(0x5C5C5C),
-		ItemBackground:    widget.Hex(0xFFFFFF),
-		ItemBackgroundAlt: widget.Hex(0xF5F5F7),
+		DividerColor:      Light().Divider,
+		SelectionColor:    accentColor().WithAlpha(OpacitySelected),
+		HoverColor:        Light().Text.WithAlpha(OpacityRowHover),
+		FocusColor:        accentColor().WithAlpha(OpacityFocusRing),
+		EmptyTextColor:    Light().TextSecondary,
+		ItemBackground:    Light().Surface,
+		ItemBackgroundAlt: Light().SurfaceVariant,
 	}
-	defaultListViewEmptyTextColor = widget.Hex(0x5C5C5C)
+	defaultListViewEmptyTextColor = Light().TextSecondary
 )
 
 // Compile-time check.

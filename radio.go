@@ -135,13 +135,13 @@ const (
 
 // defaultRadioColors holds the default Tasteful color scheme for radio buttons.
 var defaultRadioColors = radio.RadioColorScheme{
-	SelectedBg:       widget.Hex(0x6965DB),
-	SelectedFg:       widget.Hex(0xFFFFFF),
-	UnselectedBorder: widget.RGBA(0, 0, 0, 0.18),
-	LabelColor:       widget.Hex(0x1B1B1F),
-	DisabledBg:       widget.RGBA(0.106, 0.106, 0.122, 0.12),
-	DisabledFg:       widget.RGBA(0.106, 0.106, 0.122, 0.38),
-	FocusRing:        widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
+	SelectedBg:       accentColor(),
+	SelectedFg:       Light().AccentText,
+	UnselectedBorder: Light().InputBorder,
+	LabelColor:       Light().Text,
+	DisabledBg:       Light().Text.WithAlpha(OpacityDisabledBg),
+	DisabledFg:       Light().Text.WithAlpha(OpacityDisabledFg),
+	FocusRing:        accentColor().WithAlpha(OpacityFocusRing),
 }
 
 // RadioCircleRadius returns the outer radio circle radius.

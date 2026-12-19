@@ -113,9 +113,9 @@ const (
 
 // defaultCollapsible colors (fallback when Theme is nil).
 var (
-	defaultCollapsibleHeaderBg   = widget.RGBA(0.93, 0.93, 0.93, 1.0)
-	defaultCollapsibleArrowColor = widget.Hex(0x6965DB)
-	defaultCollapsibleTitleColor = widget.Hex(0x1B1B1F)
+	defaultCollapsibleHeaderBg   = Light().SurfaceVariant
+	defaultCollapsibleArrowColor = accentColor()
+	defaultCollapsibleTitleColor = Light().Text
 )
 
 // Compile-time check.

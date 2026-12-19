@@ -434,19 +434,19 @@ func (p *Palette) Scheme() tasteful.ColorScheme {
 
 	accent, ok := p.color("accent", "blue", "color4", "purple")
 	if !ok {
-		accent = widget.Hex(0x6965DB)
+		accent = tasteful.Light().Accent
 	}
 	red, ok := p.color("red", "color1")
 	if !ok {
-		red = widget.Hex(0xC92A2A)
+		red = tasteful.Light().Danger
 	}
 	green, ok := p.color("green", "color2")
 	if !ok {
-		green = widget.Hex(0x2B8A3E)
+		green = tasteful.Light().SyncOK
 	}
 	yellow, ok := p.color("yellow", "color3")
 	if !ok {
-		yellow = widget.Hex(0xB45309)
+		yellow = tasteful.Light().SyncBusy
 	}
 	selection, ok := p.color("selection", "selection_background", "row_selected")
 	if !ok {

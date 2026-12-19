@@ -156,13 +156,13 @@ const (
 
 // defaultTreeView colors (fallback when Theme is nil).
 var defaultTreeViewColors = treeview.TreeColorScheme{
-	SelectionColor: widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
-	HoverColor:     widget.RGBA(0, 0, 0, 0.04),
-	FocusColor:     widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
-	LabelColor:     widget.Hex(0x1B1B1F),
-	LineColor:      widget.RGBA(0, 0, 0, 0.12),
-	IconColor:      widget.Hex(0x6965DB),
-	EmptyTextColor: widget.Hex(0x5C5C5C),
+	SelectionColor: accentColor().WithAlpha(OpacitySelected),
+	HoverColor:     Light().Text.WithAlpha(OpacityRowHover),
+	FocusColor:     accentColor().WithAlpha(OpacityFocusRing),
+	LabelColor:     Light().Text,
+	LineColor:      Light().Divider,
+	IconColor:      accentColor(),
+	EmptyTextColor: Light().TextSecondary,
 }
 
 // Compile-time check.

@@ -124,12 +124,12 @@ const (
 
 // defaultStripeColors holds the default Tasteful stripe colors.
 var defaultStripeColors = stripeColors{
-	Bg:        widget.Hex(0xFFFFFF),
-	HoverBg:   widget.RGBA(0, 0, 0, 0.08),
-	PressedBg: widget.RGBA(0, 0, 0, 0.16),
-	ActiveBg:  widget.Hex(0x6965DB).WithAlpha(OpacitySelected),
-	Fg:        widget.Hex(0x5C5C5C),
-	ActiveFg:  widget.Hex(0x6965DB),
+	Bg:        Light().Surface,
+	HoverBg:   Light().Text.WithAlpha(OpacityHover),
+	PressedBg: Light().Text.WithAlpha(OpacityPressed),
+	ActiveBg:  accentColor().WithAlpha(OpacitySelected),
+	Fg:        Light().TextSecondary,
+	ActiveFg:  accentColor(),
 }
 
 // Compile-time check.

@@ -71,7 +71,7 @@ func (p DialogPainter) PaintDialog(canvas widget.Canvas, ps dialog.PaintState) {
 const DialogActionDanger uint8 = 200
 
 // defaultDialogDangerColor is the danger label colour used when no theme is set.
-var defaultDialogDangerColor = widget.Hex(0xDC2626)
+var defaultDialogDangerColor = Light().Danger
 
 // actionColor returns the label colour for a dialog action variant.
 func (p DialogPainter) actionColor(variant uint8, fallback widget.Color) widget.Color {
@@ -124,14 +124,14 @@ const (
 
 // defaultDialogColors holds the default Tasteful color scheme for dialogs.
 var defaultDialogColors = dialog.DialogColorScheme{
-	Backdrop: widget.RGBA(0, 0, 0, 0.5),
-	Surface:  widget.Hex(0xFFFFFF),
-	Title:    widget.Hex(0x1B1B1F),
-	Content:  widget.Hex(0x5C5C5C),
-	Border:   widget.RGBA(0, 0, 0, 0.12),
-	Shadow:   widget.RGBA(0, 0, 0, 0.2),
-	ActionFg: widget.Hex(0x6965DB),
-	ActionBg: widget.Hex(0x6965DB),
+	Backdrop: Light().Backdrop,
+	Surface:  Light().ModalBg,
+	Title:    Light().Text,
+	Content:  Light().TextSecondary,
+	Border:   Light().Divider,
+	Shadow:   Light().Backdrop,
+	ActionFg: accentColor(),
+	ActionBg: accentColor(),
 }
 
 // DialogPadding returns the internal dialog padding.

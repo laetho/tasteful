@@ -146,13 +146,13 @@ const (
 
 // defaultTabView colors (fallback when Theme is nil).
 var defaultTabViewColors = tabview.TabColorScheme{
-	Background:      widget.Hex(0xFFFFFF),
-	SelectedText:    widget.Hex(0x6965DB),
-	UnselectedText:  widget.Hex(0x5C5C5C),
-	Indicator:       widget.Hex(0x6965DB),
-	HoverBackground: widget.RGBA(0, 0, 0, 0.04),
-	CloseButton:     widget.Hex(0x5C5C5C),
-	FocusRing:       widget.Hex(0x6965DB).WithAlpha(OpacityFocusRing),
+	Background:      Light().Surface,
+	SelectedText:    accentColor(),
+	UnselectedText:  Light().TextSecondary,
+	Indicator:       accentColor(),
+	HoverBackground: Light().Text.WithAlpha(OpacityRowHover),
+	CloseButton:     Light().TextSecondary,
+	FocusRing:       accentColor().WithAlpha(OpacityFocusRing),
 }
 
 // Compile-time check.
