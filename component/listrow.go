@@ -37,6 +37,9 @@ type listRowConfig struct {
 	titleSize float32 // 0 = tasteful.SizeBody
 	muted     bool
 	indicator bool
+	// trailingOnHover hides the trailing widget until the row is hovered or
+	// focused; see ListRowTrailingOnHover.
+	trailingOnHover bool
 }
 
 // ListRowTitle sets the primary line text (rendered like chatNavRow's title at
@@ -103,6 +106,14 @@ func ListRowLeading(w widget.Widget) ListRowOption {
 // ListRowTrailing adds a widget at the end of the row.
 func ListRowTrailing(w widget.Widget) ListRowOption {
 	return func(c *listRowConfig) { c.trailing = w }
+}
+
+// ListRowTrailingOnHover shows the trailing widget only while the row is
+// hovered, pressed or keyboard-focused, so a list of quiet rows does not
+// repeat the same action icon on every line. The trailing widget keeps its
+// space while hidden, so titles do not reflow when it appears.
+func ListRowTrailingOnHover() ListRowOption {
+	return func(c *listRowConfig) { c.trailingOnHover = true }
 }
 
 // ListRowSelected marks the row as the active one.
@@ -208,7 +219,9 @@ func ListRow(theme *tasteful.Theme, opts ...ListRowOption) *PressableWidget {
 	if cfg.indicator {
 		popts = append(popts, PressableIndicator())
 	}
-	return Pressable(theme, body, popts...)
+	row := Pressable(theme, body, popts...)
+	body.owner = row
+	return row
 }
 
 // listRowBody draws the row content (leading, title, subtitle, trailing) and
@@ -221,6 +234,7 @@ type listRowBody struct {
 	theme *tasteful.Theme
 	cfg   *listRowConfig
 	cs    tasteful.ColorScheme
+	owner *PressableWidget // the row's Pressable; its hover reveals the trailing widget
 
 	titleText    *primitives.TextWidget
 	subtitleText *primitives.TextWidget
@@ -334,9 +348,33 @@ func (b *listRowBody) Layout(ctx widget.Context, c geometry.Constraints) geometr
 	return size
 }
 
-// Event returns false: the row content is non-interactive (the owning
-// [Pressable] handles activation).
-func (b *listRowBody) Event(widget.Context, event.Event) bool { return false }
+// Event passes pointer events to the leading or trailing widget under the
+// pointer, so an action button in the row (a "…" menu) receives its own
+// click instead of activating the row. Everything else is left to the owning
+// [Pressable], which handles activation.
+func (b *listRowBody) Event(ctx widget.Context, e event.Event) bool {
+	me, ok := e.(*event.MouseEvent)
+	if !ok {
+		return false
+	}
+	local := *me
+	local.Position = me.Position.Sub(b.Bounds().Min)
+	if b.cfg.trailing != nil && b.trailingShown() && b.trailingR.Contains(local.Position) {
+		return b.cfg.trailing.Event(ctx, &local)
+	}
+	if b.cfg.leading != nil && b.leadingR.Contains(local.Position) {
+		return b.cfg.leading.Event(ctx, &local)
+	}
+	return false
+}
+
+// trailingShown reports whether the trailing widget is drawn and clickable.
+func (b *listRowBody) trailingShown() bool {
+	if !b.cfg.trailingOnHover || b.owner == nil {
+		return true
+	}
+	return b.owner.hover || b.owner.pressed || b.owner.IsFocused()
+}
 
 // Draw paints the row content at the rects measured by the last [Layout].
 func (b *listRowBody) Draw(ctx widget.Context, canvas widget.Canvas) {
@@ -352,7 +390,7 @@ func (b *listRowBody) Draw(ctx widget.Context, canvas widget.Canvas) {
 	if b.subtitleText != nil {
 		b.subtitleText.Draw(ctx, canvas)
 	}
-	if b.cfg.trailing != nil {
+	if b.cfg.trailing != nil && b.trailingShown() {
 		widget.DrawChild(b.cfg.trailing, ctx, canvas)
 	}
 }

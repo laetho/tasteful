@@ -49,7 +49,21 @@ type selectConfig struct {
 	widthSet    bool
 	menuWidth   float32
 	maxVisible  int
+	style       selectStyle
+	maxWidth    float32 // cap for a content-sized trigger; 0 = none
 }
+
+// selectStyle picks how the trigger is drawn.
+type selectStyle int
+
+const (
+	// selectStyleField is the default form-control trigger.
+	selectStyleField selectStyle = iota
+	// selectStyleCompact is a short outlined pill sized to its label.
+	selectStyleCompact
+	// selectStyleQuiet is muted text with a chevron and no box.
+	selectStyleQuiet
+)
 
 // SelectItems appends a flat, unlabelled list of options to the select. It is
 // additive with [SelectGroups], so a caller can mix an ungroupped leading list
@@ -106,6 +120,30 @@ func SelectWidth(v float32) SelectOption {
 		if v > 0 {
 			c.width = v
 			c.widthSet = true
+		}
+	}
+}
+
+// SelectCompact draws the trigger as a short outlined pill sized to its
+// label, with the label in a heavier weight: a toolbar mode switch rather than
+// a form field. [SelectWidth] still pins a width.
+func SelectCompact() SelectOption {
+	return func(c *selectConfig) { c.style = selectStyleCompact }
+}
+
+// SelectQuiet draws the trigger as muted text and a chevron, with no box, sized
+// to its label: a secondary setting in a toolbar, such as a model picker. The
+// label darkens on hover, and keyboard focus shows the accent outline.
+func SelectQuiet() SelectOption {
+	return func(c *selectConfig) { c.style = selectStyleQuiet }
+}
+
+// SelectMaxWidth caps a compact or quiet trigger that sizes to its label;
+// a longer label is shortened with an ellipsis.
+func SelectMaxWidth(v float32) SelectOption {
+	return func(c *selectConfig) {
+		if v > 0 {
+			c.maxWidth = v
 		}
 	}
 }
@@ -265,6 +303,13 @@ func (s *SelectWidget) IsFocusable() bool {
 // width like TextField, so a Select sitting in a Field/column aligns with the
 // surrounding inputs; [SelectWidth] pins a fixed width instead.
 func (s *SelectWidget) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
+	if s.cfg.style != selectStyleField {
+		width := s.cfg.width
+		if !s.cfg.widthSet {
+			width = s.contentWidth()
+		}
+		return c.Constrain(geometry.Sz(width, selectCompactHeight))
+	}
 	width := s.cfg.width
 	if !s.cfg.widthSet {
 		width = c.MaxWidth
@@ -275,6 +320,85 @@ func (s *SelectWidget) Layout(_ widget.Context, c geometry.Constraints) geometry
 	return c.Constrain(geometry.Sz(width, selectHeight))
 }
 
+// padX is the trigger's horizontal inset for its style.
+func (s *SelectWidget) padX() float32 {
+	if s.cfg.style == selectStyleQuiet {
+		return selectQuietPaddingH
+	}
+	return selectPaddingH
+}
+
+// labelBold reports whether the trigger label uses the heavier weight.
+func (s *SelectWidget) labelBold() bool { return s.cfg.style == selectStyleCompact }
+
+// measureLabel measures trigger text with the draw path's font metrics.
+func (s *SelectWidget) measureLabel(text string) float32 {
+	var m widget.Canvas
+	withSegMetrics(func(c widget.Canvas) { m = c })
+	return m.MeasureText(text, s.theme.FontSize(selectFontSize), s.labelBold())
+}
+
+// contentWidth is a compact or quiet trigger's width: its label, the chevron
+// and the insets, capped by SelectMaxWidth.
+func (s *SelectWidget) contentWidth() float32 {
+	w := s.padX() + s.measureLabel(s.displayText()) + selectInlineChevronGap + 2*selectChevronSize + s.padX()
+	if s.cfg.maxWidth > 0 && w > s.cfg.maxWidth {
+		w = s.cfg.maxWidth
+	}
+	return w
+}
+
+// fitLabel shortens text with an ellipsis to fit width.
+func (s *SelectWidget) fitLabel(text string, width float32) string {
+	if width <= 0 || s.measureLabel(text) <= width {
+		return text
+	}
+	const ellipsis = "…"
+	runes := []rune(text)
+	for n := len(runes) - 1; n > 0; n-- {
+		if t := string(runes[:n]) + ellipsis; s.measureLabel(t) <= width {
+			return t
+		}
+	}
+	return ellipsis
+}
+
+// drawContentSized paints the compact and quiet triggers: the label followed
+// by an inline chevron, inside an outline (compact) or bare (quiet).
+func (s *SelectWidget) drawContentSized(canvas widget.Canvas, b geometry.Rect) {
+	cs := s.cs
+	radius := s.theme.Radii().M
+	compact := s.cfg.style == selectStyleCompact
+	switch {
+	case s.focused():
+		canvas.StrokeRoundRect(b, cs.Accent, radius, selectFocusBorderWidth)
+	case compact && s.hovered:
+		canvas.StrokeRoundRect(b, cs.InputBorder, radius, selectBorderWidth)
+	case compact:
+		canvas.StrokeRoundRect(b, cs.Divider, radius, selectBorderWidth)
+	}
+	if !compact && (s.hovered || s.open) && !s.cfg.disabled {
+		canvas.DrawRoundRect(b, cs.Accent.WithAlpha(tasteful.OpacityHover), radius)
+	}
+
+	textColor := cs.Text
+	if !compact && !s.hovered && !s.open {
+		textColor = cs.TextSecondary
+	}
+	if s.cfg.disabled {
+		textColor = cs.Text.WithAlpha(tasteful.OpacityDisabledFg)
+	}
+	pad := s.padX()
+	chevronW := selectInlineChevronGap + 2*selectChevronSize
+	avail := b.Width() - 2*pad - chevronW
+	label := s.fitLabel(s.displayText(), avail)
+	textW := s.measureLabel(label)
+	textBounds := geometry.NewRect(b.Min.X+pad, b.Min.Y, avail, b.Height())
+	canvas.DrawText(label, textBounds, s.theme.FontSize(selectFontSize), textColor, s.labelBold(), widget.TextAlignLeft)
+	chevronX := b.Min.X + pad + textW + selectInlineChevronGap + selectChevronSize
+	drawSelectChevron(canvas, geometry.Pt(chevronX, b.Center().Y), s.open, textColor)
+}
+
 // Draw paints the trigger: a surface, an input border that highlights on focus
 // and hover, the selected label or placeholder, and a trailing chevron.
 func (s *SelectWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
@@ -283,6 +407,10 @@ func (s *SelectWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	}
 	b := s.Bounds()
 	if b.IsEmpty() {
+		return
+	}
+	if s.cfg.style != selectStyleField {
+		s.drawContentSized(canvas, b)
 		return
 	}
 	cs := s.cs
@@ -468,10 +596,12 @@ func (s *SelectWidget) selectedMenuIndex() int {
 // displayText returns the label the trigger draws: the selected option's label,
 // or the placeholder, or "Select..." when neither is set.
 func (s *SelectWidget) displayText() string {
+	// An option may use the empty value (a "default" choice such as Chat);
+	// its label wins over the placeholder.
+	if op, ok := s.findValue(s.value); ok {
+		return optionLabel(op)
+	}
 	if s.value != "" {
-		if op, ok := s.findValue(s.value); ok {
-			return optionLabel(op)
-		}
 		return s.value
 	}
 	if s.cfg.placeholder != "" {
@@ -564,6 +694,9 @@ const (
 	selectChevronWidth       float32 = 24 // matches Dropdown
 	selectChevronSize        float32 = 5  // matches Dropdown
 	selectBorderWidth        float32 = 1
+	selectCompactHeight      float32 = 36 // compact and quiet triggers; matches a 36px send button
+	selectQuietPaddingH      float32 = tasteful.SpaceS
+	selectInlineChevronGap   float32 = tasteful.SpaceS
 	selectFocusBorderWidth   float32 = 2
 	selectDefaultPlaceholder         = "Select..."
 )

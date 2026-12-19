@@ -1,6 +1,7 @@
 package component
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gogpu/ui/a11y"
@@ -324,5 +325,46 @@ func TestSelectIgnoresKeysWhenUnfocused(t *testing.T) {
 	}
 	if s.open || om.pushed != nil {
 		t.Fatal("unfocused select opened its menu")
+	}
+}
+
+// TestSelectEmptyValueOptionShowsItsLabel: an option whose value is empty (a
+// default choice such as "Chat") shows its label, not the placeholder.
+func TestSelectEmptyValueOptionShowsItsLabel(t *testing.T) {
+	s := Select(tasteful.New(), SelectItems(SelectItem{Value: "", Label: "Chat"}, SelectItem{Value: "review", Label: "Review"}))
+	if got := s.displayText(); got != "Chat" {
+		t.Fatalf("displayText = %q, want Chat", got)
+	}
+	none := Select(tasteful.New(), SelectItems(SelectItem{Value: "a", Label: "A"}), SelectPlaceholder("Pick"))
+	if got := none.displayText(); got != "Pick" {
+		t.Fatalf("without an empty-value option displayText = %q, want the placeholder", got)
+	}
+}
+
+// TestSelectCompactAndQuietSizeToLabel: compact and quiet triggers are 36px
+// tall and as wide as their label plus chevron, and SelectMaxWidth caps them.
+func TestSelectCompactAndQuietSizeToLabel(t *testing.T) {
+	items := SelectItems(SelectItem{Value: "", Label: "Chat"}, SelectItem{Value: "long", Label: "A much longer option label"})
+	loose := geometry.Loose(geometry.Sz(1000, 1000))
+	for _, style := range []SelectOption{SelectCompact(), SelectQuiet()} {
+		short := Select(tasteful.New(), items, style).Layout(nil, loose)
+		long := Select(tasteful.New(), items, style, SelectSelected("long")).Layout(nil, loose)
+		if short.Height != selectCompactHeight || long.Height != selectCompactHeight {
+			t.Fatalf("heights = %v, %v; want %v", short.Height, long.Height, selectCompactHeight)
+		}
+		if short.Width >= long.Width || short.Width > 120 {
+			t.Fatalf("widths short=%v long=%v: want a narrow trigger that grows with its label", short.Width, long.Width)
+		}
+		capped := Select(tasteful.New(), items, style, SelectSelected("long"), SelectMaxWidth(100))
+		if got := capped.Layout(nil, loose); got.Width != 100 {
+			t.Fatalf("capped width = %v, want 100", got.Width)
+		}
+		if label := capped.fitLabel(capped.displayText(), 40); !strings.HasSuffix(label, "…") {
+			t.Fatalf("fitLabel = %q, want an ellipsis", label)
+		}
+	}
+	field := Select(tasteful.New(), items).Layout(nil, loose)
+	if field.Height != selectHeight {
+		t.Fatalf("field style height = %v, want %v", field.Height, selectHeight)
 	}
 }

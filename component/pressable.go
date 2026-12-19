@@ -260,6 +260,9 @@ func (p *PressableWidget) Event(ctx widget.Context, e event.Event) bool {
 }
 
 func (p *PressableWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) bool {
+	if p.childTakesMouse(ctx, e) {
+		return true
+	}
 	switch e.MouseType {
 	case event.MouseEnter:
 		if !p.hover {
@@ -303,6 +306,38 @@ func (p *PressableWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) b
 		return true
 	}
 	return false
+}
+
+// TrailingShown reports whether a [ListRow]'s trailing widget is currently
+// shown (see [ListRowTrailingOnHover]). It is true for any other pressable.
+func (p *PressableWidget) TrailingShown() bool {
+	if b, ok := p.child.(*listRowBody); ok {
+		return b.cfg.trailing != nil && b.trailingShown()
+	}
+	return true
+}
+
+// childTakesMouse offers a press or release to the child first, in the
+// child's coordinates, so an interactive widget inside the pressable (a row's
+// "…" menu button) gets its own click. When the child takes the release, the
+// pressable drops its pressed state without activating.
+func (p *PressableWidget) childTakesMouse(ctx widget.Context, e *event.MouseEvent) bool {
+	if p.child == nil || (e.MouseType != event.MousePress && e.MouseType != event.MouseRelease) {
+		return false
+	}
+	if e.MouseType == event.MouseRelease && p.pressed {
+		// The row owns a press that started on it; the child must not steal
+		// the release.
+		return false
+	}
+	local := *e
+	local.Position = e.Position.Sub(p.Bounds().Min)
+	if !p.child.Event(ctx, &local) {
+		return false
+	}
+	p.MarkRedrawLocal()
+	ctx.InvalidateRect(p.Bounds())
+	return true
 }
 
 // handleActivationKey mirrors the core button: a key press runs the pressed

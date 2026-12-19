@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gogpu/ui/a11y"
+	"github.com/gogpu/ui/core/button"
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/primitives"
@@ -251,5 +252,63 @@ func TestListRowIndicatorAndMuted(t *testing.T) {
 	_, muted, _ := newTestListRow(t, ListRowTitle("Open"), ListRowMuted(true))
 	if got := muted.titleColor(); got != muted.cs.TextSecondary {
 		t.Fatalf("muted title colour = %v, want TextSecondary", got)
+	}
+}
+
+// TestListRowTrailingButtonGetsItsClick: a click on the trailing action
+// button runs the button, not the row. The row used to take every pointer
+// event, so the action was unreachable by mouse.
+func TestListRowTrailingButtonGetsItsClick(t *testing.T) {
+	rowClicks, actionClicks := 0, 0
+	action := button.New(
+		button.TextOpt("…"),
+		button.VariantOpt(button.TextOnly),
+		button.OnClick(func() { actionClicks++ }),
+	)
+	p, body, ctx := newTestListRow(t,
+		ListRowTitle("Design review"),
+		ListRowTrailing(action),
+		ListRowOnClick(func() { rowClicks++ }),
+	)
+	click := func(at geometry.Point) {
+		p.Event(ctx, event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, at, at, event.ModNone))
+		p.Event(ctx, event.NewMouseEvent(event.MouseRelease, event.ButtonLeft, 0, at, at, event.ModNone))
+	}
+	r := body.trailingR
+	click(geometry.Pt((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2))
+	if actionClicks != 1 || rowClicks != 0 {
+		t.Fatalf("click on the action: action=%d row=%d, want 1 and 0", actionClicks, rowClicks)
+	}
+	click(geometry.Pt(body.titleR.Min.X+2, (body.titleR.Min.Y+body.titleR.Max.Y)/2))
+	if actionClicks != 1 || rowClicks != 1 {
+		t.Fatalf("click on the title: action=%d row=%d, want 1 and 1", actionClicks, rowClicks)
+	}
+}
+
+// TestListRowTrailingOnHover: the trailing widget is hidden (and not
+// clickable) until the row is hovered or focused.
+func TestListRowTrailingOnHover(t *testing.T) {
+	actionClicks := 0
+	action := button.New(button.TextOpt("…"), button.OnClick(func() { actionClicks++ }))
+	p, body, ctx := newTestListRow(t, ListRowTitle("Row"), ListRowTrailing(action), ListRowTrailingOnHover())
+	if p.TrailingShown() {
+		t.Fatal("trailing shows before hover")
+	}
+	at := body.trailingR.Min.Add(geometry.Pt(2, 2))
+	p.Event(ctx, event.NewMouseEvent(event.MouseEnter, event.ButtonNone, 0, at, at, event.ModNone))
+	if !p.TrailingShown() {
+		t.Fatal("trailing hidden while hovered")
+	}
+	p.Event(ctx, event.NewMouseEvent(event.MouseLeave, event.ButtonNone, 0, at, at, event.ModNone))
+	if p.TrailingShown() {
+		t.Fatal("trailing still shows after the pointer left")
+	}
+	p.SetFocused(true)
+	if !p.TrailingShown() {
+		t.Fatal("trailing hidden while the row has keyboard focus")
+	}
+	plain, _, _ := newTestListRow(t, ListRowTitle("Row"), ListRowTrailing(button.New(button.TextOpt("…"))))
+	if !plain.TrailingShown() {
+		t.Fatal("trailing without TrailingOnHover must always show")
 	}
 }
