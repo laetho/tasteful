@@ -14,6 +14,7 @@ import (
 const (
 	navItemHeight     float32 = 34
 	navItemPadX       float32 = 12
+	navItemPadY       float32 = 4
 	navItemGapX       float32 = 8
 	navCollapsedWidth float32 = 56
 )
@@ -29,6 +30,9 @@ type navItemConfig struct {
 	iconOnly  bool
 	a11yLabel string
 	a11yRole  a11y.Role
+	textSize  float32 // 0 = tasteful.SizeSecondary
+	iconSize  float32 // 0 = IconSizeMD
+	hint      string
 }
 
 // NavItemOption configures a [NavItem].
@@ -74,6 +78,24 @@ func NavItemLabel(s string) NavItemOption {
 	return func(c *navItemConfig) { c.a11yLabel = s }
 }
 
+// NavItemTextSize sets the label size in logical pixels before the theme's
+// text scale (default [tasteful.SizeSecondary]). The row grows to fit it.
+func NavItemTextSize(sp float32) NavItemOption {
+	return func(c *navItemConfig) { c.textSize = sp }
+}
+
+// NavItemIconSize sets the leading icon edge in logical pixels (default
+// [IconSizeMD]).
+func NavItemIconSize(px float32) NavItemOption {
+	return func(c *navItemConfig) { c.iconSize = px }
+}
+
+// NavItemHint shows quiet trailing text, such as a keyboard shortcut. It is
+// hidden in the icon-only form and is not part of the accessibility label.
+func NavItemHint(s string) NavItemOption {
+	return func(c *navItemConfig) { c.hint = s }
+}
+
 // NavItemRole sets the accessibility role (default [a11y.RoleButton]).
 func NavItemRole(r a11y.Role) NavItemOption {
 	return func(c *navItemConfig) { c.a11yRole = r }
@@ -101,7 +123,11 @@ func NavItem(theme *tasteful.Theme, label string, opts ...NavItemOption) *NavIte
 			set = icon.DefaultRegistry()
 		}
 		if data, ok := set.Get(cfg.iconName); ok {
-			n.icon = IconFromData(theme, data, icon.Size(IconSizeMD))
+			size := IconSizeMD
+			if cfg.iconSize > 0 {
+				size = cfg.iconSize
+			}
+			n.icon = IconFromData(theme, data, icon.Size(size))
 		}
 	}
 	if cfg.badge > 0 {
@@ -109,7 +135,14 @@ func NavItem(theme *tasteful.Theme, label string, opts ...NavItemOption) *NavIte
 		b.SetCount(cfg.badge)
 		n.badge = b
 	}
-	n.labelText = primitives.Text(label).FontSize(n.theme.FontSize(tasteful.SizeSecondary)).Color(n.cs.Text)
+	textSize := tasteful.SizeSecondary
+	if cfg.textSize > 0 {
+		textSize = cfg.textSize
+	}
+	n.labelText = primitives.Text(label).FontSize(n.theme.FontSize(textSize)).Color(n.cs.Text)
+	if cfg.hint != "" {
+		n.hintText = primitives.Text(cfg.hint).FontSize(n.theme.FontSize(tasteful.SizeSecondary)).Color(n.cs.TextSecondary)
+	}
 	n.SetVisible(true)
 	n.SetEnabled(true)
 	return n
@@ -127,9 +160,10 @@ type NavItemWidget struct {
 	icon      widget.Widget
 	badge     widget.Widget
 	labelText *primitives.TextWidget
+	hintText  *primitives.TextWidget
 
-	iconR, labelR, badgeR geometry.Rect
-	hover                 bool
+	iconR, labelR, badgeR, hintR geometry.Rect
+	hover                        bool
 
 	// bg fades the selected/hover row background over [tasteful.MotionFast].
 	bg colorFade
@@ -183,16 +217,28 @@ func (n *NavItemWidget) Layout(ctx widget.Context, c geometry.Constraints) geome
 		badgeW = size.Width
 	}
 
+	hintW, hintH := float32(0), float32(0)
+	if n.hintText != nil && !n.cfg.iconOnly {
+		size := widget.LayoutChild(n.hintText, ctx, geometry.Loose(geometry.Sz(c.MaxWidth, c.MaxHeight)))
+		hintW, hintH = size.Width, size.Height
+	}
+
 	contentW := iconW
 	if !n.cfg.iconOnly {
-		contentW += iconGap(iconW) + labelW + iconGap(badgeW) + badgeW
+		contentW += iconGap(iconW) + labelW + iconGap(badgeW) + badgeW + iconGap(hintW) + hintW
 	}
 	width := navItemPadX*2 + contentW
 	if n.cfg.iconOnly && width < navCollapsedWidth {
 		width = navCollapsedWidth
 	}
+	// The row keeps its standard pitch and grows for a larger label or text
+	// scale, so a scaled label is never clipped.
 	height := navItemHeight
+	if h := labelH + 2*navItemPadY; h > height {
+		height = h
+	}
 	size := c.Constrain(geometry.Sz(width, height))
+	rowH := size.Height
 	realW := size.Width
 
 	// Place children at local (0,0) bounds.
@@ -200,7 +246,7 @@ func (n *NavItemWidget) Layout(ctx widget.Context, c geometry.Constraints) geome
 	if n.cfg.iconOnly {
 		x = (realW - iconW) / 2
 	}
-	yI := (navItemHeight - iconH) / 2
+	yI := (rowH - iconH) / 2
 	n.iconR = geometry.NewRect(x, yI, iconW, iconH)
 	if n.icon != nil {
 		if s, ok := n.icon.(interface{ SetBounds(geometry.Rect) }); ok {
@@ -209,13 +255,19 @@ func (n *NavItemWidget) Layout(ctx widget.Context, c geometry.Constraints) geome
 	}
 
 	xLabel := x + iconW + iconGap(iconW)
-	yL := (navItemHeight - labelH) / 2
+	yL := (rowH - labelH) / 2
 	n.labelR = geometry.NewRect(xLabel, yL, labelW, labelH)
 	if n.labelText != nil {
 		n.labelText.SetBounds(n.labelR)
 	}
 
-	n.badgeR = geometry.NewRect(realW-navItemPadX-badgeW, (navItemHeight-badgeHeight())/2, badgeW, badgeHeight())
+	right := realW - navItemPadX
+	n.hintR = geometry.NewRect(right-hintW, (rowH-hintH)/2, hintW, hintH)
+	if n.hintText != nil {
+		n.hintText.SetBounds(n.hintR)
+		right -= hintW + iconGap(hintW)
+	}
+	n.badgeR = geometry.NewRect(right-badgeW, (rowH-badgeHeight())/2, badgeW, badgeHeight())
 	if n.badge != nil {
 		if s, ok := n.badge.(interface{ SetBounds(geometry.Rect) }); ok {
 			s.SetBounds(n.badgeR)
@@ -260,6 +312,9 @@ func (n *NavItemWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	}
 	if n.badge != nil {
 		widget.DrawChild(n.badge, ctx, canvas)
+	}
+	if n.hintText != nil && !n.cfg.iconOnly {
+		n.hintText.Draw(ctx, canvas)
 	}
 	canvas.PopTransform()
 }

@@ -236,3 +236,20 @@ func TestListRowTruncatedTitleFillsToTrailingAction(t *testing.T) {
 		t.Fatalf("title height = %v, expected one line (~%v); title wrapped", body.titleSize.Height, 13*1.2)
 	}
 }
+
+func TestListRowIndicatorAndMuted(t *testing.T) {
+	p, sel, _ := newTestListRow(t, ListRowTitle("Open"), ListRowTitleSize(tasteful.SizeTitle), ListRowSelected(true), ListRowIndicator())
+	if got := sel.titleColor(); got != sel.cs.Accent {
+		t.Fatalf("indicator title colour = %v, want Accent", got)
+	}
+	if got := sel.titleText.Style().FontSize; got != tasteful.New().FontSize(tasteful.SizeTitle) {
+		t.Fatalf("title size = %v, want SizeTitle", got)
+	}
+	if got := p.fillColor(); got != SelectionTint(p.cs) {
+		t.Fatalf("indicator fill = %v, want the selection tint", got)
+	}
+	_, muted, _ := newTestListRow(t, ListRowTitle("Open"), ListRowMuted(true))
+	if got := muted.titleColor(); got != muted.cs.TextSecondary {
+		t.Fatalf("muted title colour = %v, want TextSecondary", got)
+	}
+}

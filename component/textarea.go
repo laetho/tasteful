@@ -181,12 +181,21 @@ type TextAreaWidget struct {
 	// false falls through to the field's normal editing. It receives the event
 	// context so the popup can push/position its overlay menu.
 	keyPreHandler func(widget.Context, *event.KeyEvent) bool
+	// focusOwner is the widget placed in the tree when an app type embeds
+	// the TextArea; see SetFocusOwner.
+	focusOwner widget.Widget
+	// blinkFrom anchors the caret blink so the caret shows solid right after
+	// a click or key; caretShown is the phase the last Draw painted, so
+	// TickAnimation repaints only when the phase flips.
+	blinkFrom  time.Time
+	caretShown bool
 }
 
 // Compile-time interface checks.
 var (
-	_ widget.Widget    = (*TextAreaWidget)(nil)
-	_ widget.Focusable = (*TextAreaWidget)(nil)
+	_ widget.Widget          = (*TextAreaWidget)(nil)
+	_ widget.Focusable       = (*TextAreaWidget)(nil)
+	_ widget.AnimationTicker = (*TextAreaWidget)(nil)
 )
 
 // valueString returns the current text.
@@ -224,6 +233,24 @@ func (t *TextAreaWidget) SetStyle(theme *tasteful.Theme, fontSize float32) {
 	t.MarkNeedsLayout()
 	t.SetNeedsRedraw(true)
 }
+
+// SetPlaceholder changes the hint shown while the field is empty, for a
+// reused field whose context changes (a new chat versus a follow-up).
+func (t *TextAreaWidget) SetPlaceholder(s string) {
+	if t.cfg.placeholder == s {
+		return
+	}
+	t.cfg.placeholder = s
+	t.SetNeedsRedraw(true)
+}
+
+// SetFocusOwner names the widget that takes focus when the field is clicked.
+// An app type that embeds *TextAreaWidget and is itself what sits in the
+// widget tree must pass itself here. The window's focus manager checks, on
+// every layout, that the focused widget is still in the tree by identity; a
+// click that focused the embedded TextArea instead of the tree's widget was
+// therefore cleared on the next layout, leaving no caret and no typing.
+func (t *TextAreaWidget) SetFocusOwner(owner widget.Widget) { t.focusOwner = owner }
 
 // SetKeyPreHandler installs (or clears) a hook the field calls before its default
 // key handling. When the hook returns true the key is consumed and the field does
@@ -645,9 +672,11 @@ func (t *TextAreaWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 			canvas.DrawText(line, geometry.NewRect(content.Min.X, y, content.Width(), lineH), font, textColor, false, widget.TextAlignLeft)
 		}
 	}
+	t.caretShown = false
 	if t.IsFocused() && !disabled {
 		t.scheduleFrame(ctx)
-		if caretOnTextArea(ctx.Now()) {
+		if t.caretVisible(ctx.Now()) {
+			t.caretShown = true
 			x, y := t.caretXY(content, lineH)
 			if x >= 0 {
 				canvas.DrawRect(geometry.NewRect(x, y, 1.5, lineH), cs.Accent)
@@ -656,8 +685,52 @@ func (t *TextAreaWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	}
 }
 
+// scheduleFrame keeps animation frames coming while the field is focused so
+// TickAnimation can flip the caret. Invalidating a rect from Draw is not
+// enough: the retained renderer reuses the cached scene unless the widget is
+// itself marked for redraw.
 func (t *TextAreaWidget) scheduleFrame(ctx widget.Context) {
-	ctx.InvalidateRect(t.Bounds())
+	if sched, ok := ctx.(widget.AnimationScheduler); ok {
+		sched.ScheduleAnimationFrame()
+	} else {
+		ctx.InvalidateRect(t.Bounds())
+	}
+}
+
+// TickAnimation runs every frame before layout. While the field is focused it
+// keeps frames coming and repaints when the caret's blink phase changes.
+// With reduced motion the caret stays on and nothing is scheduled.
+func (t *TextAreaWidget) TickAnimation(ctx widget.Context) {
+	if !t.IsFocused() || !t.IsEnabled() || reducedMotion(t.theme) {
+		return
+	}
+	t.scheduleFrame(ctx)
+	if t.caretVisible(ctx.Now()) != t.caretShown {
+		t.SetNeedsRedraw(true)
+		t.InvalidateScene()
+	}
+}
+
+// caretVisible reports whether the focused caret is lit at now. The blink
+// restarts at the last click or key, and reduced motion keeps it on.
+func (t *TextAreaWidget) caretVisible(now time.Time) bool {
+	if reducedMotion(t.theme) {
+		return true
+	}
+	if t.blinkFrom.IsZero() {
+		return caretOnTextArea(now)
+	}
+	return caretOnTextArea(time.Unix(0, now.Sub(t.blinkFrom).Nanoseconds()))
+}
+
+// restartBlink shows the caret solid from now, so it never blinks out while
+// the user is typing or has just clicked.
+func (t *TextAreaWidget) restartBlink(ctx widget.Context) {
+	if ctx != nil {
+		t.blinkFrom = ctx.Now()
+	} else {
+		t.blinkFrom = time.Now()
+	}
 }
 
 // caretXY returns the caret's x,y for the current caret rune index.
@@ -697,6 +770,7 @@ func (t *TextAreaWidget) Event(ctx widget.Context, e event.Event) bool {
 	if !ke.IsPress() && !ke.IsRepeat() {
 		return true
 	}
+	t.restartBlink(ctx)
 	// A caret can be stale if the value was written externally (the app set the
 	// signal directly); clamp before any movement or mutation so a slice by caret
 	// never reads out of range.
@@ -750,7 +824,12 @@ func (t *TextAreaWidget) mouse(ctx widget.Context, me *event.MouseEvent) bool {
 	if !t.Bounds().Contains(me.Position) {
 		return false
 	}
-	ctx.RequestFocus(t)
+	var owner widget.Widget = t
+	if t.focusOwner != nil {
+		owner = t.focusOwner
+	}
+	ctx.RequestFocus(owner)
+	t.restartBlink(ctx)
 	t.placeCaret(me.Position)
 	t.MarkNeedsLayout()
 	t.SetNeedsRedraw(true)

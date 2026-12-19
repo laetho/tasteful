@@ -389,6 +389,12 @@ func (s *SelectWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) bool
 // handleKey implements the trigger keyboard map. It acts only while the menu is
 // closed (an open menu is a focused overlay that owns the keys).
 func (s *SelectWidget) handleKey(ctx widget.Context, e *event.KeyEvent) bool {
+	// Key events are broadcast through the tree, so an unfocused Select must
+	// ignore them: otherwise a Space typed in a text field opened the next
+	// Select's menu and moved focus there.
+	if !s.IsFocused() {
+		return false
+	}
 	if e.KeyType != event.KeyPress && e.KeyType != event.KeyRepeat {
 		return true
 	}

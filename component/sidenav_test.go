@@ -195,3 +195,21 @@ func TestSectionListKeyboardNavigation(t *testing.T) {
 		t.Fatalf("End -> onChange %d, want 2", onChange)
 	}
 }
+
+func TestNavItemTextSizeGrowsRowAndPlacesHint(t *testing.T) {
+	item := NavItem(tasteful.New(), "Search",
+		NavItemTextSize(tasteful.SizePanelTitle+8),
+		NavItemIconSize(IconSizeLG),
+		NavItemHint("Ctrl K"),
+	)
+	size := item.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(240, 500)))
+	if size.Height <= navItemHeight {
+		t.Fatalf("height %v did not grow for a large label", size.Height)
+	}
+	if item.hintR.Width() <= 0 || item.hintR.Max.X > size.Width-navItemPadX+0.5 || item.hintR.Min.X <= item.labelR.Max.X {
+		t.Fatalf("hint %v not trailing after label %v in width %v", item.hintR, item.labelR, size.Width)
+	}
+	if item.AccessibilityLabel() != "Search" {
+		t.Fatalf("hint leaked into the label: %q", item.AccessibilityLabel())
+	}
+}

@@ -32,6 +32,8 @@ func newTestSelect(opts ...SelectOption) (*SelectWidget, widget.Context, *popupO
 	s := Select(tasteful.New(), opts...)
 	size := s.Layout(ctx, geometry.Loose(geometry.Sz(300, 100)))
 	s.SetBounds(geometry.FromPointSize(geometry.Pt(0, 0), size))
+	// Keyboard tests act on the focused trigger, as in a real window.
+	s.SetFocused(true)
 	return s, ctx, om
 }
 
@@ -303,5 +305,24 @@ func TestSelectFillsColumnByDefault(t *testing.T) {
 	size = loose.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(800, 200)))
 	if size.Width != 800 {
 		t.Fatalf("loose bounded width = %v, want 800", size.Width)
+	}
+}
+
+// TestSelectIgnoresKeysWhenUnfocused: key events are broadcast through the
+// widget tree, so an unfocused Select must neither open on Space/Enter/arrows
+// typed elsewhere (for example in a text field) nor swallow key releases.
+func TestSelectIgnoresKeysWhenUnfocused(t *testing.T) {
+	s, ctx, om := newTestSelect(SelectGroups(selectTestGroups...))
+	s.SetFocused(false)
+	for _, key := range []event.Key{event.KeySpace, event.KeyEnter, event.KeyDown, event.KeyUp} {
+		if s.Event(ctx, event.NewKeyEvent(event.KeyPress, key, 0, event.ModNone)) {
+			t.Fatalf("unfocused select consumed %v", key)
+		}
+		if s.Event(ctx, event.NewKeyEvent(event.KeyRelease, key, 0, event.ModNone)) {
+			t.Fatalf("unfocused select consumed the %v release", key)
+		}
+	}
+	if s.open || om.pushed != nil {
+		t.Fatal("unfocused select opened its menu")
 	}
 }

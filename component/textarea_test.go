@@ -1,6 +1,8 @@
 package component
 
 import (
+	"time"
+
 	"image"
 	"strings"
 	"testing"
@@ -447,5 +449,85 @@ func TestTextAreaBareNoBorder(t *testing.T) {
 	b := topEdgeDarkness(bare, 140, 260)
 	if !(b > f+30) {
 		t.Fatalf("bare top edge brightness = %d, filled = %d; want bare clearly lighter (no border)", b, f)
+	}
+}
+
+// ownedTextArea embeds the TextArea the way an app wrapper does; the wrapper,
+// not the embedded field, is what sits in the widget tree.
+type ownedTextArea struct{ *TextAreaWidget }
+
+// TestTextAreaClickFocusesOwner: a click must focus the tree's widget. The
+// focus manager drops a focused widget it cannot find in the tree on the next
+// layout, so focusing the embedded field left no caret and no typing.
+func TestTextAreaClickFocusesOwner(t *testing.T) {
+	owner := &ownedTextArea{newTestTextArea(t)}
+	owner.SetFocusOwner(owner)
+	ctx := widget.NewContext()
+	size := owner.Layout(ctx, geometry.Loose(geometry.Sz(300, 200)))
+	owner.SetBounds(geometry.NewRect(0, 0, size.Width, size.Height))
+	at := geometry.Pt(10, 10)
+	if !owner.Event(ctx, event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, at, at, event.ModNone)) {
+		t.Fatal("click not handled")
+	}
+	if got := ctx.FocusedWidget(); got != owner {
+		t.Fatalf("focused %T, want the owner wrapper", got)
+	}
+	if !owner.IsFocused() {
+		t.Fatal("owner does not report focus")
+	}
+
+	plain := newTestTextArea(t)
+	ctx = widget.NewContext()
+	size = plain.Layout(ctx, geometry.Loose(geometry.Sz(300, 200)))
+	plain.SetBounds(geometry.NewRect(0, 0, size.Width, size.Height))
+	plain.Event(ctx, event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, at, at, event.ModNone))
+	if ctx.FocusedWidget() != plain {
+		t.Fatal("a TextArea without an owner should focus itself")
+	}
+}
+
+// TestTextAreaCaretBlinkRepaints: a focused field keeps animation frames
+// coming and marks itself for redraw when the caret's blink phase flips. Only
+// invalidating a rect from Draw left the retained renderer reusing the cached
+// scene, so the caret never blinked in a real window.
+func TestTextAreaCaretBlinkRepaints(t *testing.T) {
+	ta := newTestTextArea(t)
+	ctx := widget.NewContext()
+	scheduled := 0
+	ctx.SetOnScheduleAnimation(func() { scheduled++ })
+	size := ta.Layout(ctx, geometry.Loose(geometry.Sz(300, 200)))
+	ta.SetBounds(geometry.NewRect(0, 0, size.Width, size.Height))
+	at := geometry.Pt(10, 10)
+	start := time.Unix(1000, 0)
+	ctx.BeginFrame(start)
+	ta.Event(ctx, event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, at, at, event.ModNone))
+	if !ta.IsFocused() {
+		t.Fatal("click did not focus")
+	}
+	if !ta.caretVisible(start) {
+		t.Fatal("caret should be lit right after a click")
+	}
+	ta.caretShown = true // what Draw painted
+	ta.SetNeedsRedraw(false)
+
+	ta.TickAnimation(ctx)
+	if scheduled == 0 {
+		t.Fatal("focused field did not schedule an animation frame")
+	}
+	if ta.NeedsRedraw() {
+		t.Fatal("repainted although the blink phase did not change")
+	}
+	ctx.BeginFrame(start.Add(textAreaCaretBlinkPeriod/2 + time.Millisecond))
+	ta.TickAnimation(ctx)
+	if !ta.NeedsRedraw() {
+		t.Fatal("blink phase flipped but the field was not marked for redraw")
+	}
+
+	ta.SetFocused(false)
+	ta.SetNeedsRedraw(false)
+	scheduled = 0
+	ta.TickAnimation(ctx)
+	if scheduled != 0 || ta.NeedsRedraw() {
+		t.Fatal("an unfocused field must stay idle")
 	}
 }

@@ -34,6 +34,9 @@ type listRowConfig struct {
 	padY      float32
 	sideGap   float32
 	lineGap   float32
+	titleSize float32 // 0 = tasteful.SizeBody
+	muted     bool
+	indicator bool
 }
 
 // ListRowTitle sets the primary line text (rendered like chatNavRow's title at
@@ -72,6 +75,24 @@ func ListRowTitleGap(v float32) ListRowOption {
 			c.sideGap = v
 		}
 	}
+}
+
+// ListRowTitleSize sets the title font size in logical pixels before the
+// theme's text scale (default [tasteful.SizeBody]).
+func ListRowTitleSize(sp float32) ListRowOption {
+	return func(c *listRowConfig) { c.titleSize = sp }
+}
+
+// ListRowMuted draws an unselected title in the secondary text colour, for
+// nested rows that sit quieter than their parent.
+func ListRowMuted(v bool) ListRowOption {
+	return func(c *listRowConfig) { c.muted = v }
+}
+
+// ListRowIndicator shows the selected row with [PressableIndicator]: a quiet
+// accent tint, a leading accent bar and a semibold accent title.
+func ListRowIndicator() ListRowOption {
+	return func(c *listRowConfig) { c.indicator = true }
 }
 
 // ListRowLeading adds a widget at the start of the row.
@@ -184,6 +205,9 @@ func ListRow(theme *tasteful.Theme, opts ...ListRowOption) *PressableWidget {
 	if cfg.focusKey != "" {
 		popts = append(popts, PressableFocusKey(cfg.focusKey))
 	}
+	if cfg.indicator {
+		popts = append(popts, PressableIndicator())
+	}
 	return Pressable(theme, body, popts...)
 }
 
@@ -212,6 +236,9 @@ type listRowBody struct {
 // subtitle to the available text width, and sizes the row.
 func (b *listRowBody) Layout(ctx widget.Context, c geometry.Constraints) geometry.Size {
 	titleFont := b.theme.FontSize(tasteful.SizeBody)
+	if b.cfg.titleSize > 0 {
+		titleFont = b.theme.FontSize(b.cfg.titleSize)
+	}
 	subFont := b.theme.FontSize(tasteful.SizeHint)
 
 	maxW := c.MaxWidth
@@ -240,6 +267,9 @@ func (b *listRowBody) Layout(ctx widget.Context, c geometry.Constraints) geometr
 	titleStr := truncateRowText(b.cfg.title, titleFont, textW)
 	b.titleText = primitives.Text(titleStr).FontSize(titleFont).
 		Color(b.titleColor()).Align(primitives.TextAlignStart)
+	if b.cfg.selected && b.cfg.indicator {
+		b.titleText = b.titleText.Bold()
+	}
 	b.titleSize = widget.LayoutChild(b.titleText, ctx, geometry.Loose(geometry.Sz(textW, geometry.Infinity)))
 
 	b.subtitleText = nil
@@ -330,8 +360,13 @@ func (b *listRowBody) Draw(ctx widget.Context, canvas widget.Canvas) {
 // titleColor returns the title colour, switching to the selected-row text when
 // the row is selected so it reads on the selected fill.
 func (b *listRowBody) titleColor() widget.Color {
-	if b.cfg.selected {
+	switch {
+	case b.cfg.selected && b.cfg.indicator:
+		return b.cs.Accent
+	case b.cfg.selected:
 		return b.cs.RowSelectedText
+	case b.cfg.muted:
+		return b.cs.TextSecondary
 	}
 	return b.cs.Text
 }

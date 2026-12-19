@@ -24,6 +24,7 @@ type pressableConfig struct {
 	motion    *MotionState
 	motionKey string
 	focusKey  string
+	indicator bool // selected: a quiet accent tint with a leading accent bar
 }
 
 // PressableOnClick sets the activation callback.
@@ -67,6 +68,13 @@ func PressableRadius(v float32) PressableOption {
 // Card), where a fill behind the child would be hidden.
 func PressableOverlay() PressableOption {
 	return func(c *pressableConfig) { c.overlay = true }
+}
+
+// PressableIndicator draws the selected state as a quiet accent tint with a
+// short accent bar at the leading edge, instead of the solid selected fill.
+// Use it where a selection sits among many quiet rows, such as a sidebar tree.
+func PressableIndicator() PressableOption {
+	return func(c *pressableConfig) { c.indicator = true }
 }
 
 // PressableMotion gives the container an app-owned [MotionState] that outlives
@@ -192,6 +200,11 @@ func (p *PressableWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		p.drawChild(ctx, canvas)
 	}
 
+	if p.cfg.indicator && p.cfg.selected && !p.cfg.disabled {
+		h := b.Height() * 0.5
+		bar := geometry.NewRect(b.Min.X, b.Min.Y+(b.Height()-h)/2, IndicatorWidth, h)
+		canvas.DrawRoundRect(bar, p.cs.Accent, IndicatorWidth/2)
+	}
 	if p.IsFocused() && !p.cfg.disabled {
 		drawPressableFocusRing(canvas, b, p.radius(), p.cs.Accent.WithAlpha(tasteful.OpacityFocusRing))
 	}
@@ -217,6 +230,8 @@ func (p *PressableWidget) fillColor() widget.Color {
 	switch {
 	case p.cfg.disabled:
 		return widget.Color{}
+	case p.cfg.selected && p.cfg.indicator:
+		return SelectionTint(p.cs)
 	case p.cfg.selected:
 		return p.cs.RowSelected
 	case p.pressed:
@@ -374,4 +389,15 @@ func (p *PressableWidget) AccessibilityActions() []a11y.Action {
 func drawPressableFocusRing(canvas widget.Canvas, bounds geometry.Rect, radius float32, color widget.Color) {
 	ring := bounds.Expand(tasteful.FocusRingOffset)
 	canvas.StrokeRoundRect(ring, color, radius+tasteful.FocusRingOffset, tasteful.FocusRingWidth)
+}
+
+// IndicatorWidth is the width of the leading accent bar drawn by
+// [PressableIndicator] and [ListRowIndicator].
+const IndicatorWidth float32 = 3
+
+// SelectionTint is the quiet accent-tinted background of an indicator-style
+// selection: the accent blended into the page background, so it stays legible
+// under accent-coloured text in light and dark schemes.
+func SelectionTint(cs tasteful.ColorScheme) widget.Color {
+	return cs.Background.Lerp(cs.Accent, 0.18)
 }
