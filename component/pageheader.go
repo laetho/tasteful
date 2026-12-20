@@ -289,6 +289,7 @@ func (p *PageHeaderWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	}
 	canvas.PushTransform(p.Bounds().Min)
 	for _, pc := range p.placed {
+		widget.StampScreenOrigin(pc.w, canvas)
 		widget.DrawChild(pc.w, ctx, canvas)
 	}
 	canvas.PopTransform()

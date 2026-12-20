@@ -531,6 +531,7 @@ func (g *NavGroupWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		return
 	}
 	canvas.PushTransform(g.Bounds().Min)
+	widget.StampScreenOrigin(g.box, canvas)
 	widget.DrawChild(g.box, ctx, canvas)
 	canvas.PopTransform()
 }
@@ -700,6 +701,7 @@ func (s *SideNavWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		return
 	}
 	canvas.PushTransform(s.Bounds().Min)
+	widget.StampScreenOrigin(s.box, canvas)
 	widget.DrawChild(s.box, ctx, canvas)
 	canvas.PopTransform()
 }

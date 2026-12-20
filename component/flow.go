@@ -117,6 +117,9 @@ func (f *flowWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	}
 	canvas.PushTransform(f.Bounds().Min)
 	for _, item := range f.cfg.items {
+		// The window hit-tests pointer input by screen bounds, which only
+		// the container can stamp for children with local bounds.
+		widget.StampScreenOrigin(item, canvas)
 		widget.DrawChild(item, ctx, canvas)
 	}
 	canvas.PopTransform()

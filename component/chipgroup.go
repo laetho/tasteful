@@ -133,6 +133,7 @@ func (g *chipGroupWidget) Layout(ctx widget.Context, c geometry.Constraints) geo
 // Draw paints the chips.
 func (g *chipGroupWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	canvas.PushTransform(g.Bounds().Min)
+	widget.StampScreenOrigin(g.flow, canvas)
 	widget.DrawChild(g.flow, ctx, canvas)
 	canvas.PopTransform()
 }
