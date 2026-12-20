@@ -100,7 +100,9 @@ func sanitizePaste(s string) string {
 
 // clipboardKey handles the select-all and clipboard shortcuts: Ctrl+A,
 // Ctrl+C and Ctrl+Insert (copy), Ctrl+X and Shift+Delete (cut), Ctrl+V and
-// Shift+Insert (paste). It reports whether the key was one of them.
+// Shift+Insert (paste). It reports whether the key was one of them. In a
+// read-only field the select/copy shortcuts still work; cut and paste are
+// consumed but do nothing (the value is never edited).
 func (t *TextAreaWidget) clipboardKey(ke *event.KeyEvent) bool {
 	ctrl, shift := ke.IsCtrl(), ke.IsShift()
 	switch {
@@ -111,11 +113,17 @@ func (t *TextAreaWidget) clipboardKey(ke *event.KeyEvent) bool {
 			widget.ClipboardWrite(text)
 		}
 	case (ctrl && ke.Key == event.KeyX) || (shift && ke.Key == event.KeyDelete):
+		if t.cfg.readOnly {
+			return true // selectable, never cut
+		}
 		if text := t.SelectedText(); text != "" {
 			widget.ClipboardWrite(text)
 			t.deleteSelection()
 		}
 	case (ctrl && ke.Key == event.KeyV) || (shift && ke.Key == event.KeyInsert):
+		if t.cfg.readOnly {
+			return true // selectable, never paste
+		}
 		t.Paste(widget.ClipboardRead())
 	default:
 		return false

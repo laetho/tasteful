@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gogpu/ui/geometry"
@@ -502,5 +503,135 @@ func TestDiffViewHideFileHeader(t *testing.T) {
 	}
 	if !hasRowKind(hidden.rows, diffRowLine) {
 		t.Fatal("hiding the header dropped the lines")
+	}
+}
+
+const wrapPatch = `diff --git a/a.md b/a.md
+--- a/a.md
++++ b/a.md
+@@ -1,1 +1,1 @@
+-This is a long body paragraph that must wrap onto several visual lines at a narrow width rather than being clipped into a single hard horizontal edge.
++This is a long body paragraph that must wrap onto several visual lines at a narrow width rather than being clipped into a single hard horizontal edge.
+`
+
+func firstDiffLineRow(w *DiffViewWidget) *diffViewRow {
+	for i := range w.rows {
+		if w.rows[i].kind == diffRowLine {
+			return &w.rows[i]
+		}
+	}
+	return nil
+}
+
+func TestDiffViewWrapHeightGrowsNarrower(t *testing.T) {
+	theme := tasteful.New()
+	wrap := func(width float32) float32 {
+		return layoutHeight(DiffView(theme, wrapPatch, DiffViewWrap()), width)
+	}
+	narrow := wrap(160)
+	wide := wrap(900)
+	if narrow <= wide {
+		t.Errorf("wrapped narrow height = %v, want > wide %v (should wrap more)", narrow, wide)
+	}
+
+	// Without the option the height is width-independent: no wrapping.
+	plain := func(width float32) float32 {
+		return layoutHeight(DiffView(theme, wrapPatch), width)
+	}
+	plainNarrow, plainWide := plain(160), plain(900)
+	if plainNarrow != plainWide {
+		t.Errorf("unwrapped heights differ by width (%v vs %v), should be equal", plainNarrow, plainWide)
+	}
+	if narrow <= plainNarrow {
+		t.Errorf("wrapped narrow height = %v, want > unwrapped %v", narrow, plainNarrow)
+	}
+}
+
+func TestDiffViewWrapSegments(t *testing.T) {
+	theme := tasteful.New()
+	ctx := widget.NewContext()
+
+	// A narrow view wraps the long body into several segments.
+	narrow := DiffView(theme, wrapPatch, DiffViewWrap())
+	narrow.Layout(ctx, geometry.Loose(geometry.Sz(160, 1000)))
+	r := firstDiffLineRow(narrow)
+	if r == nil || len(r.wrapped) < 2 {
+		t.Fatalf("narrow wrapped line has %d segments, want >= 2 (%d rows)", len(r.wrapped), len(narrow.rows))
+	}
+	if body := strings.TrimPrefix(r.line.Text, string(r.line.Kind)); strings.Join(r.wrapped, "") != body {
+		t.Errorf("wrapped segments %q do not rejoin to the body %q", r.wrapped, body)
+	}
+
+	// A wide enough view keeps the line as one segment.
+	wide := DiffView(theme, wrapPatch, DiffViewWrap())
+	wide.Layout(ctx, geometry.Loose(geometry.Sz(4000, 1000)))
+	rw := firstDiffLineRow(wide)
+	if rw == nil || len(rw.wrapped) != 1 {
+		t.Fatalf("wide wrapped line has %d segments, want 1", len(rw.wrapped))
+	}
+}
+
+func TestDiffViewWrapSegmentsFitWidth(t *testing.T) {
+	// No segment may be wider than the space the body is drawn into, so a
+	// wrapped view clips nothing horizontally.
+	theme := tasteful.New()
+	const width = 160
+	w := DiffView(theme, wrapPatch, DiffViewWrap())
+	w.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(width, 1000)))
+	lineH := w.lineH
+	for i := range w.rows {
+		r := &w.rows[i]
+		if r.kind != diffRowLine || len(r.wrapped) < 2 {
+			continue
+		}
+		// Recompute the body column exactly as the draw path does.
+		sign := r.line.Text[0]
+		signW := float32(0)
+		if sign == '+' || sign == '-' || sign == ' ' {
+			signW = w.measure(string(sign))
+		}
+		bodyW := width - w.gutterW - signW - tasteful.SpaceXS
+		for _, seg := range r.wrapped {
+			if got := w.measure(seg); got > bodyW+0.5 {
+				t.Errorf("segment %q measures %v, exceeds body width %v", seg, got, bodyW)
+			}
+		}
+		// The row height must match the wrapped line count.
+		if want := float32(len(r.wrapped)) * lineH; r.height != want {
+			t.Errorf("row height = %v, want %v for %d wrapped lines", r.height, want, len(r.wrapped))
+		}
+	}
+}
+
+func TestDiffViewWrapNotBlankRender(t *testing.T) {
+	theme := tasteful.New()
+	w := DiffView(theme, wrapPatch, DiffViewWrap())
+	r := offscreen.NewRenderer(220, 200, offscreen.WithTheme(theme.AsTheme()))
+	r.Render(primitives.HBox(primitives.Expanded(w)))
+	if imageBlank(r.Image()) {
+		t.Fatal("rendered wrapped diff view is blank")
+	}
+}
+
+func TestDiffViewWrapRenderPNG(t *testing.T) {
+	dir := os.Getenv("DIFFVIEW_PNG_DIR")
+	if dir == "" {
+		t.Skip("set DIFFVIEW_PNG_DIR to write the wrapped sample render PNG there")
+	}
+	names := map[string]*tasteful.Theme{"light": tasteful.New(), "dark": tasteful.NewDark()}
+	for name, th := range names {
+		w := DiffView(th, wrapPatch, DiffViewWrap())
+		r := offscreen.NewRenderer(260, 220, offscreen.WithTheme(th.AsTheme()))
+		r.Render(primitives.HBox(primitives.Expanded(w)))
+		path := filepath.Join(dir, "diffview-wrap-"+name+".png")
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatalf("create %s: %v", path, err)
+		}
+		if err := png.Encode(f, r.Image()); err != nil {
+			f.Close()
+			t.Fatalf("encode %s: %v", path, err)
+		}
+		f.Close()
 	}
 }

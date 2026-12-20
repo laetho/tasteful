@@ -54,8 +54,12 @@ type textAreaConfig struct {
 	// so it embeds into a surrounding surface (e.g. a chat composer card) instead
 	// of painting a second frame. Padding stays configurable.
 	bare bool
-	padH float32
-	padV float32
+	// readOnly keeps the field selectable and copyable (Ctrl+A/C and drag) but
+	// never edited: no caret, and Enter/typing/backspace/paste/cut do nothing.
+	// Unlike disabled it is neither greyed out nor unfocusable.
+	readOnly bool
+	padH     float32
+	padV     float32
 }
 
 // TextAreaOption configures a [TextArea].
@@ -117,6 +121,15 @@ func TextAreaLabel(s string) TextAreaOption {
 // text, caret and placeholder still render; only the frame chrome is dropped.
 func TextAreaBare() TextAreaOption {
 	return func(c *textAreaConfig) { c.bare = true }
+}
+
+// TextAreaReadOnly renders the field as selectable but not editable: the text
+// can be selected and copied (Ctrl+A/C and drag) yet typing, Backspace, Delete,
+// Enter, paste and cut are ignored, and no caret is shown. Unlike disabled it
+// keeps the enabled look (full-contrast text, focusable), so it reads as a
+// finished value to skim rather than an inert control.
+func TextAreaReadOnly() TextAreaOption {
+	return func(c *textAreaConfig) { c.readOnly = true }
 }
 
 // TextAreaPadding sets the field's content padding in logical pixels. The
@@ -682,7 +695,7 @@ func (t *TextAreaWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		}
 	}
 	t.caretShown = false
-	if t.IsFocused() && !disabled {
+	if t.IsFocused() && !disabled && !t.cfg.readOnly {
 		t.scheduleFrame(ctx)
 		if t.caretVisible(ctx.Now()) {
 			t.caretShown = true
@@ -710,7 +723,7 @@ func (t *TextAreaWidget) scheduleFrame(ctx widget.Context) {
 // keeps frames coming and repaints when the caret's blink phase changes.
 // With reduced motion the caret stays on and nothing is scheduled.
 func (t *TextAreaWidget) TickAnimation(ctx widget.Context) {
-	if !t.IsFocused() || !t.IsEnabled() || reducedMotion(t.theme) {
+	if !t.IsFocused() || !t.IsEnabled() || t.cfg.readOnly || reducedMotion(t.theme) {
 		return
 	}
 	t.scheduleFrame(ctx)
@@ -786,6 +799,31 @@ func (t *TextAreaWidget) Event(ctx widget.Context, e event.Event) bool {
 	t.clampCaret()
 	if t.keyPreHandler != nil && t.keyPreHandler(ctx, ke) {
 		return true
+	}
+	// A read-only field lets the user select and copy but never edits. Clipboard
+	// and movement keys still work; editing keys (typing, Backspace, Delete,
+	// Enter, paste, cut) are consumed and do nothing.
+	if t.cfg.readOnly {
+		if t.clipboardKey(ke) {
+			t.clampCaret()
+			t.MarkNeedsLayout()
+			t.SetNeedsRedraw(true)
+			return true
+		}
+		switch ke.Key {
+		case event.KeyLeft, event.KeyRight, event.KeyHome, event.KeyEnd, event.KeyUp, event.KeyDown:
+			t.moveCaret(ke.Key, ke.IsShift())
+			t.clampCaret()
+			t.MarkNeedsLayout()
+			t.SetNeedsRedraw(true)
+			return true
+		case event.KeyEnter, event.KeyBackspace, event.KeyDelete:
+			return true // would edit
+		default:
+			// Typing is swallowed; everything else (Tab, Escape, app
+			// shortcuts) passes on as it would from an unfocused field.
+			return ke.HasRune() && !ke.IsCtrl() && !ke.IsAlt()
+		}
 	}
 	if t.clipboardKey(ke) {
 		t.clampCaret()

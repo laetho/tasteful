@@ -330,6 +330,12 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 						Padding(10).
 						Width(320),
 				).Width(320),
+				// Read-only keeps the field selectable/copyable but never
+				// editable, for showing a finished value as-is.
+				primitives.Box(component.TextArea(theme,
+					component.TextAreaValue(state.NewSignal[string]("Selectable, not editable.")),
+					component.TextAreaReadOnly(),
+				)).Width(320),
 			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(

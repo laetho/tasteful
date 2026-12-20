@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/gogpu/gg"
 	"github.com/gogpu/ui/a11y"
@@ -282,6 +283,7 @@ type diffViewOptions struct {
 	file       string
 	maxLines   int
 	hideHeader bool
+	wrap       bool
 }
 
 // DiffViewContext sets the context line count used when collapsing runs of
@@ -314,13 +316,22 @@ func DiffViewMaxLines(n int) DiffViewOption {
 	return func(o *diffViewOptions) { o.maxLines = n }
 }
 
+// DiffViewWrap soft-wraps long lines (prose paragraphs) to the view width
+// instead of clipping them. The +/- gutter and change marker stay on the first
+// visual line; continuation lines are indented to the body column. Layout and
+// height account for the wrapped line count, so a narrower view grows taller.
+func DiffViewWrap() DiffViewOption {
+	return func(o *diffViewOptions) { o.wrap = true }
+}
+
 const diffGutterGap float32 = 14 // gap between the line-number gutter and code
 
 // DiffView renders a unified git diff: a header row per file (change letter,
 // path, +N −M), the hunk headers, and the hunk lines with a line-number gutter.
 // Added lines are tinted [tasteful.ColorScheme.SyncOK], removed lines
 // [tasteful.ColorScheme.Danger]. It is a passive, non-focusable view; scrolling
-// is handled by the parent. Long lines are clipped (never wrapped).
+// is handled by the parent. Long lines are clipped to the view width by default,
+// or soft-wrapped with [DiffViewWrap].
 func DiffView(theme *tasteful.Theme, patch string, opts ...DiffViewOption) *DiffViewWidget {
 	cfg := diffViewOptions{context: 3}
 	for _, opt := range opts {
@@ -405,6 +416,11 @@ type diffViewRow struct {
 	count  int
 	height float32
 	width  float32
+	// wrapped holds the wrapped body segments of a diffRowLine when the
+	// DiffViewWrap option is set; nil otherwise. The first segment is drawn on
+	// the line carrying the gutter and sign, the rest are continuation lines
+	// indented to the body column.
+	wrapped []string
 }
 
 // computeGutter measures the widest line numbers so the gutter width is stable
@@ -510,20 +526,99 @@ func (w *DiffViewWidget) rowWidth(r *diffViewRow) float32 {
 	return 0
 }
 
-// Layout reports the sum of the row heights for the given width, honouring the
-// parent's width constraint (the view clips, never wraps).
+// Layout reports the sum of the row heights for the given width. Long lines
+// that exceed the width are hard-clipped by the parent when wrap is off; with
+// the DiffViewWrap option they are soft-wrapped (see [DiffViewWrap]), so the
+// row height grows with the wrap count.
 func (w *DiffViewWidget) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
-	height := float32(0)
-	for _, r := range w.rows {
-		height += r.height
-	}
 	width := c.MaxWidth
 	if width <= 0 || width >= geometry.Infinity {
 		width = w.maxRowW
 	}
+	lineH := w.lineH
+	if lineH <= 0 {
+		lineH = w.fontSize * 1.45
+	}
+
+	height := float32(0)
+	for i := range w.rows {
+		r := &w.rows[i]
+		h := r.height
+		if w.opts.wrap && r.kind == diffRowLine {
+			r.wrapped = w.wrapLineBody(r, width)
+			h = float32(len(r.wrapped)) * lineH
+			if h <= 0 {
+				h = r.height
+			}
+		} else {
+			r.wrapped = nil
+		}
+		r.height = h
+		height += h
+	}
 	size := c.Constrain(geometry.Sz(width, height))
 	w.SetBounds(geometry.FromPointSize(w.Position(), size))
 	return size
+}
+
+// wrapLineBody wraps a line's body text to fit width, returning the segments to
+// draw. The first segment keeps the sign column; continuation lines are
+// indented to it. When the line fits (or wrap is unavailable) it is a single
+// segment.
+func (w *DiffViewWidget) wrapLineBody(r *diffViewRow, width float32) []string {
+	text := r.line.Text
+	if text == "" {
+		return []string{""}
+	}
+	sign := text[0]
+	body := text
+	if sign == '+' || sign == '-' || sign == ' ' {
+		body = text[1:]
+	} else {
+		sign = 0
+	}
+	signW := float32(0)
+	if sign != 0 {
+		signW = w.measure(string(sign))
+	}
+	bodyW := width - w.gutterW - signW - tasteful.SpaceXS
+	if bodyW <= 0 || width <= 0 || width >= geometry.Infinity {
+		return []string{body}
+	}
+	return wrapDiffBody(body, bodyW, w.measure)
+}
+
+// wrapDiffBody wraps body to fit width, preferring a break at a space so a word
+// is not split mid-token; a single over-wide token is hard-broken at a rune
+// boundary. It preserves the exact runes (spaces included) so a wrapped diff
+// line still reads as the original.
+func wrapDiffBody(body string, width float32, measure func(string) float32) []string {
+	if body == "" || width <= 0 || width >= geometry.Infinity {
+		return []string{body}
+	}
+	if measure(body) <= width {
+		return []string{body}
+	}
+	var out []string
+	runes := []rune(body)
+	for len(runes) != 0 {
+		end := fitAreaRunes(runes, width, measure)
+		if end < len(runes) {
+			// Prefer the last space at or before end so a word is not split.
+			for i := end - 1; i > 0; i-- {
+				if unicode.IsSpace(runes[i]) {
+					end = i + 1
+					break
+				}
+			}
+		}
+		if end <= 0 {
+			end = 1
+		}
+		out = append(out, string(runes[:end]))
+		runes = runes[end:]
+	}
+	return out
 }
 
 // Draw paints every row.
@@ -609,18 +704,20 @@ func (w *DiffViewWidget) drawLine(canvas widget.Canvas, b geometry.Rect, r *diff
 	}
 	canvas.DrawRect(rect, bg)
 
-	// Gutter: old then new line numbers, right-aligned.
+	lineH := w.lineH
+
+	// Gutter (old then new line numbers) sits on the first visual line.
 	gx := b.Min.X + tasteful.SpaceS
 	if line.Old > 0 {
 		s := strconv.Itoa(line.Old)
 		sw := w.measure(s)
-		w.drawText(canvas, s, geometry.NewRect(gx, y, sw, r.height), cs.TextSecondary, widget.TextAlignRight)
+		w.drawText(canvas, s, geometry.NewRect(gx, y, sw, lineH), cs.TextSecondary, widget.TextAlignRight)
 	}
 	nx := gx + w.oldColW + tasteful.SpaceXS
 	if line.New > 0 {
 		s := strconv.Itoa(line.New)
 		sw := w.measure(s)
-		w.drawText(canvas, s, geometry.NewRect(nx, y, sw, r.height), cs.TextSecondary, widget.TextAlignRight)
+		w.drawText(canvas, s, geometry.NewRect(nx, y, sw, lineH), cs.TextSecondary, widget.TextAlignRight)
 	}
 
 	// Sign marker then the body.
@@ -631,22 +728,38 @@ func (w *DiffViewWidget) drawLine(canvas widget.Canvas, b geometry.Rect, r *diff
 	}
 	sign := text[0]
 	body := text
+	signW := float32(0)
+	signColor := cs.Text
 	if sign == '+' || sign == '-' || sign == ' ' {
 		body = text[1:]
-		signColor := cs.Text
 		switch sign {
 		case '+':
 			signColor = cs.SyncOK
 		case '-':
 			signColor = cs.Danger
 		}
-		sw := w.measure(string(sign))
-		w.drawText(canvas, string(sign), geometry.NewRect(codeX, y, sw, r.height), signColor, widget.TextAlignLeft)
-		codeX += sw
+		signW = w.measure(string(sign))
 	}
-	if body != "" {
-		bw := w.measure(body)
-		w.drawText(canvas, body, geometry.NewRect(codeX, y, bw, r.height), cs.Text, widget.TextAlignLeft)
+
+	segments := r.wrapped
+	if segments == nil {
+		segments = []string{body}
+	}
+	for i, seg := range segments {
+		ly := y + float32(i)*lineH
+		// Continuation lines indent to the body column, keeping their gutter and
+		// change marker on the first visual line only.
+		bx := codeX + signW
+		if i > 0 {
+			bx = b.Min.X + w.gutterW + signW
+		}
+		if i == 0 && signW > 0 {
+			w.drawText(canvas, string(sign), geometry.NewRect(codeX, ly, signW, lineH), signColor, widget.TextAlignLeft)
+		}
+		if seg != "" {
+			bw := w.measure(seg)
+			w.drawText(canvas, seg, geometry.NewRect(bx, ly, bw, lineH), cs.Text, widget.TextAlignLeft)
+		}
 	}
 }
 
