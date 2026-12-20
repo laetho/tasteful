@@ -45,6 +45,17 @@ func ButtonIcon(theme *tasteful.Theme, iconData icon.IconData, size float32, opt
 	return button.New(opts...)
 }
 
+// IconButton creates an icon-only button: the icon is centred, and the button
+// is measured to the icon plus the size's horizontal padding on each side, so
+// its hover highlight and focus ring frame the icon. Use it instead of
+// ButtonIcon with no label, which measures only its padding. A label set
+// through opts is not drawn; give the button an A11yHint instead.
+func IconButton(theme *tasteful.Theme, iconData icon.IconData, size float32, opts ...button.Option) *button.Widget {
+	painter := tasteful.ButtonPainter{Theme: theme}.WithLeadingIcon(iconData, size).WithIconOnly()
+	opts = append([]button.Option{button.PainterOpt(painter)}, opts...)
+	return button.New(opts...)
+}
+
 // ButtonAligned creates a button whose label is drawn with an explicit
 // alignment within its bounds (no leading icon). It is useful for rows that
 // need left-aligned (or right-aligned) labels without an icon.

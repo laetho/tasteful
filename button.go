@@ -50,6 +50,26 @@ type ButtonPainter struct {
 	// type comment). It is the documented way to draw a Delete/destructive
 	// action distinctly from a normal button.
 	Danger bool
+
+	// IconOnly marks a button that shows only its LeadingIcon. Its padding
+	// grows by half the icon on each side, so the button measures to the icon
+	// plus the size's padding and its hover highlight frames the icon.
+	IconOnly bool
+}
+
+// WithIconOnly returns a copy of the painter for an icon-only button (see
+// IconOnly). It needs a leading icon (WithLeadingIcon).
+func (p ButtonPainter) WithIconOnly() ButtonPainter {
+	p.IconOnly = true
+	return p
+}
+
+// iconSize is the leading icon's edge length.
+func (p ButtonPainter) iconSize() float32 {
+	if p.IconSize > 0 {
+		return p.IconSize
+	}
+	return defaultLeadingIconSize
 }
 
 // WithDanger returns a copy of the painter with the destructive (danger)
@@ -152,12 +172,21 @@ func (p ButtonPainter) PaintButton(canvas widget.Canvas, state button.PaintState
 	if p.AlignSet {
 		align = p.Align
 	}
-	if p.LeadingIcon != nil {
-		size := p.IconSize
-		if size <= 0 {
-			size = defaultLeadingIconSize
+	if p.LeadingIcon != nil && (p.IconOnly || state.Text == "") {
+		// No label: centre the icon, so it sits inside the hover highlight
+		// whatever width the button was given.
+		size := p.iconSize()
+		iconX := state.Bounds.Min.X + (state.Bounds.Width()-size)/2
+		iconY := state.Bounds.Min.Y + (state.Bounds.Height()-size)/2
+		icon.Draw(canvas, *p.LeadingIcon, geometry.NewRect(iconX, iconY, size, size), fg)
+		if state.Focused && !disabled {
+			drawFocusIndicator(canvas, state.Bounds, radius, colors)
 		}
-		padX, _ := p.ButtonPadding(state.Size)
+		return
+	}
+	if p.LeadingIcon != nil {
+		size := p.iconSize()
+		padX, _ := basePadding(state.Size)
 		iconX := state.Bounds.Min.X + padX
 		iconY := state.Bounds.Min.Y + (state.Bounds.Height()-size)/2
 		icon.Draw(canvas, *p.LeadingIcon, geometry.NewRect(iconX, iconY, size, size), fg)
@@ -308,8 +337,19 @@ func (ButtonPainter) ButtonHeight(size button.Size) float32 {
 	}
 }
 
-// ButtonPadding returns the Tasteful horizontal and vertical padding.
-func (ButtonPainter) ButtonPadding(size button.Size) (float32, float32) {
+// ButtonPadding returns the Tasteful horizontal and vertical padding. An
+// icon-only button's horizontal padding also holds half its icon, so the core
+// button, which measures the label plus twice the padding, sizes it to fit.
+func (p ButtonPainter) ButtonPadding(size button.Size) (float32, float32) {
+	padX, padY := basePadding(size)
+	if p.IconOnly && p.LeadingIcon != nil {
+		padX += p.iconSize() / 2
+	}
+	return padX, padY
+}
+
+// basePadding is the size's padding around a label.
+func basePadding(size button.Size) (float32, float32) {
 	switch size {
 	case button.Small:
 		return SpaceSM, SpaceXSM

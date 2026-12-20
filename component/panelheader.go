@@ -67,8 +67,7 @@ func PanelHeader(theme *tasteful.Theme, title string, opts ...PanelHeaderOption)
 // closeIconButton renders an icon-only button with the built-in close glyph.
 func closeIconButton(theme *tasteful.Theme, fn func()) widget.Widget {
 	if data, ok := icon.DefaultRegistry().Get("close"); ok {
-		return ButtonIcon(theme, data, IconSizeSM,
-			button.TextOpt(""),
+		return IconButton(theme, data, IconSizeSM,
 			button.VariantOpt(button.TextOnly),
 			button.OnClick(fn),
 		)
