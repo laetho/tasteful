@@ -1064,3 +1064,18 @@ func TestDiffViewWordsRenderPNG(t *testing.T) {
 		f.Close()
 	}
 }
+
+// TestDiffWordSegsBridgesSpacesInChangedPhrases: a changed run of words is one
+// highlight, including the spaces between them; unchanged text stays plain.
+func TestDiffWordSegsBridgesSpacesInChangedPhrases(t *testing.T) {
+	_, added := diffWordSegs("You check code.", "You review pull requests code.")
+	var changed []string
+	for _, s := range added {
+		if s.changed {
+			changed = append(changed, s.text)
+		}
+	}
+	if len(changed) != 1 || strings.TrimSpace(changed[0]) != "review pull requests" {
+		t.Fatalf("changed segments = %q, want one \"review pull requests\"", changed)
+	}
+}

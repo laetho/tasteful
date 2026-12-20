@@ -764,7 +764,20 @@ func diffWordSegs(oldBody, newBody string) ([]diffWordSeg, []diffWordSeg) {
 			}
 		}
 	}
+	bridgeDiffSpaces(a, changedA)
+	bridgeDiffSpaces(b, changedB)
 	return mergeDiffWordSegs(a, changedA), mergeDiffWordSegs(b, changedB)
+}
+
+// bridgeDiffSpaces marks whitespace between two changed tokens as changed, so
+// a changed phrase reads as one highlight rather than separate words (the LCS
+// happily matches the common single spaces between them).
+func bridgeDiffSpaces(toks []string, changed []bool) {
+	for i := 1; i+1 < len(toks); i++ {
+		if !changed[i] && changed[i-1] && changed[i+1] && strings.TrimSpace(toks[i]) == "" {
+			changed[i] = true
+		}
+	}
 }
 
 func mergeDiffWordSegs(toks []string, changed []bool) []diffWordSeg {
