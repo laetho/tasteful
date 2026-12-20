@@ -284,6 +284,7 @@ type diffViewOptions struct {
 	maxLines   int
 	hideHeader bool
 	wrap       bool
+	words      bool
 }
 
 // DiffViewContext sets the context line count used when collapsing runs of
@@ -324,6 +325,17 @@ func DiffViewWrap() DiffViewOption {
 	return func(o *diffViewOptions) { o.wrap = true }
 }
 
+// DiffViewWords highlights the changed words inside a replaced block: each run
+// of removed lines directly followed by added lines is paired line by line,
+// and the tokens that differ between the pair are tinted more strongly than
+// the line's own added/removed tint. Tokens split on word, space and
+// punctuation boundaries, and an LCS over tokens leaves unchanged wording
+// untinted, so a one-paragraph prose revision shows exactly what changed.
+// It composes with [DiffViewWrap].
+func DiffViewWords() DiffViewOption {
+	return func(o *diffViewOptions) { o.words = true }
+}
+
 const diffGutterGap float32 = 14 // gap between the line-number gutter and code
 
 // DiffView renders a unified git diff: a header row per file (change letter,
@@ -331,7 +343,9 @@ const diffGutterGap float32 = 14 // gap between the line-number gutter and code
 // Added lines are tinted [tasteful.ColorScheme.SyncOK], removed lines
 // [tasteful.ColorScheme.Danger]. It is a passive, non-focusable view; scrolling
 // is handled by the parent. Long lines are clipped to the view width by default,
-// or soft-wrapped with [DiffViewWrap].
+// or soft-wrapped with [DiffViewWrap]. Replaced lines can highlight their
+// changed words with [DiffViewWords]. Hunk headers that do not fit the width
+// are truncated with an ellipsis rather than clipped mid-glyph.
 func DiffView(theme *tasteful.Theme, patch string, opts ...DiffViewOption) *DiffViewWidget {
 	cfg := diffViewOptions{context: 3}
 	for _, opt := range opts {
@@ -421,6 +435,22 @@ type diffViewRow struct {
 	// the line carrying the gutter and sign, the rest are continuation lines
 	// indented to the body column.
 	wrapped []string
+	// wordSegs holds the word-level segments of a replaced line when the
+	// DiffViewWords option is set; nil for unpaired lines. wordLines holds the
+	// same segments split across the visual lines computed by Layout (a single
+	// line when unwrapped, one entry per wrapped line when wrapped).
+	wordSegs  []diffWordSeg
+	wordLines [][]diffWordSeg
+	// headerText is the hunk header fitted to the laid-out width, with an
+	// ellipsis when it had to be shortened.
+	headerText string
+}
+
+// diffWordSeg is one run of tokens within a diff line, marked whether it
+// changed relative to the paired line on the other side of a replacement.
+type diffWordSeg struct {
+	text    string
+	changed bool
 }
 
 // computeGutter measures the widest line numbers so the gutter width is stable
@@ -465,6 +495,16 @@ func (w *DiffViewWidget) buildRows() {
 			hh := &f.Hunks[hi]
 			w.rows = append(w.rows, diffViewRow{kind: diffRowHunk, hunk: hh, height: lineH})
 			lines := hh.Lines
+			var wordSegs [][]diffWordSeg
+			if w.opts.words {
+				wordSegs = diffWordSegsForHunk(lines)
+			}
+			segsAt := func(idx int) []diffWordSeg {
+				if idx < len(wordSegs) {
+					return wordSegs[idx]
+				}
+				return nil
+			}
 			i, n := 0, len(lines)
 			for i < n {
 				if lines[i].Kind == ' ' {
@@ -482,7 +522,7 @@ func (w *DiffViewWidget) buildRows() {
 					}
 					i = j
 				} else {
-					w.rows = append(w.rows, diffViewRow{kind: diffRowLine, line: &lines[i], height: lineH})
+					w.rows = append(w.rows, diffViewRow{kind: diffRowLine, line: &lines[i], height: lineH, wordSegs: segsAt(i)})
 					i++
 				}
 			}
@@ -544,14 +584,27 @@ func (w *DiffViewWidget) Layout(_ widget.Context, c geometry.Constraints) geomet
 	for i := range w.rows {
 		r := &w.rows[i]
 		h := r.height
+		if r.kind == diffRowHunk {
+			r.headerText = truncateDiffText(r.hunk.Header, width-2*tasteful.SpaceS, w.measure)
+		}
 		if w.opts.wrap && r.kind == diffRowLine {
 			r.wrapped = w.wrapLineBody(r, width)
+			if len(r.wordSegs) > 0 {
+				r.wordLines = splitWordSegsByLines(r.wordSegs, r.wrapped)
+			} else {
+				r.wordLines = nil
+			}
 			h = float32(len(r.wrapped)) * lineH
 			if h <= 0 {
 				h = r.height
 			}
 		} else {
 			r.wrapped = nil
+			if len(r.wordSegs) > 0 {
+				r.wordLines = [][]diffWordSeg{r.wordSegs}
+			} else {
+				r.wordLines = nil
+			}
 		}
 		r.height = h
 		height += h
@@ -621,6 +674,240 @@ func wrapDiffBody(body string, width float32, measure func(string) float32) []st
 	return out
 }
 
+// diffTokenClass groups runes for word-level diffing into words, whitespace
+// and punctuation, so a change is reported at readable token boundaries.
+type diffTokenClass int
+
+const (
+	diffTokenWord diffTokenClass = iota
+	diffTokenSpace
+	diffTokenPunct
+)
+
+func diffClassOf(r rune) diffTokenClass {
+	switch {
+	case unicode.IsSpace(r):
+		return diffTokenSpace
+	case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_':
+		return diffTokenWord
+	default:
+		return diffTokenPunct
+	}
+}
+
+// splitDiffTokens splits s into maximal runs of words, whitespace and
+// punctuation.
+func splitDiffTokens(s string) []string {
+	if s == "" {
+		return nil
+	}
+	runes := []rune(s)
+	var toks []string
+	start := 0
+	cls := diffClassOf(runes[0])
+	for i := 1; i < len(runes); i++ {
+		c := diffClassOf(runes[i])
+		if c != cls {
+			toks = append(toks, string(runes[start:i]))
+			start = i
+			cls = c
+		}
+	}
+	return append(toks, string(runes[start:]))
+}
+
+// diffWordSegs computes the word-level changed segments for a paired removed
+// line and added line. An LCS over their tokens marks tokens present on only
+// one side as changed; adjacent tokens with the same flag are merged.
+func diffWordSegs(oldBody, newBody string) ([]diffWordSeg, []diffWordSeg) {
+	a := splitDiffTokens(oldBody)
+	b := splitDiffTokens(newBody)
+	if len(a) == 0 && len(b) == 0 {
+		return nil, nil
+	}
+	changedA := make([]bool, len(a))
+	changedB := make([]bool, len(b))
+	for i := range changedA {
+		changedA[i] = true
+	}
+	for i := range changedB {
+		changedB[i] = true
+	}
+	n, m := len(a), len(b)
+	if int64(n)*int64(m) <= diffDPGuard {
+		lcs := make([][]int, n+1)
+		for i := range lcs {
+			lcs[i] = make([]int, m+1)
+		}
+		for i := 1; i <= n; i++ {
+			for j := 1; j <= m; j++ {
+				if a[i-1] == b[j-1] {
+					lcs[i][j] = lcs[i-1][j-1] + 1
+				} else if lcs[i-1][j] >= lcs[i][j-1] {
+					lcs[i][j] = lcs[i-1][j]
+				} else {
+					lcs[i][j] = lcs[i][j-1]
+				}
+			}
+		}
+		i, j := n, m
+		for i > 0 && j > 0 {
+			if a[i-1] == b[j-1] {
+				changedA[i-1] = false
+				changedB[j-1] = false
+				i--
+				j--
+			} else if lcs[i-1][j] >= lcs[i][j-1] {
+				i--
+			} else {
+				j--
+			}
+		}
+	}
+	return mergeDiffWordSegs(a, changedA), mergeDiffWordSegs(b, changedB)
+}
+
+func mergeDiffWordSegs(toks []string, changed []bool) []diffWordSeg {
+	var segs []diffWordSeg
+	for i, t := range toks {
+		if t == "" {
+			continue
+		}
+		if n := len(segs); n > 0 && segs[n-1].changed == changed[i] {
+			segs[n-1].text += t
+			continue
+		}
+		segs = append(segs, diffWordSeg{text: t, changed: changed[i]})
+	}
+	return segs
+}
+
+// diffWordSegsForHunk pairs each run of removed lines directly followed by
+// added lines, returning word segments indexed like lines (nil for unpaired or
+// context lines).
+func diffWordSegsForHunk(lines []DiffLine) [][]diffWordSeg {
+	out := make([][]diffWordSeg, len(lines))
+	for i := 0; i < len(lines); {
+		if lines[i].Kind != '-' {
+			i++
+			continue
+		}
+		j := i
+		for j < len(lines) && lines[j].Kind == '-' {
+			j++
+		}
+		k := j
+		for k < len(lines) && lines[k].Kind == '+' {
+			k++
+		}
+		pair := j - i
+		if added := k - j; added < pair {
+			pair = added
+		}
+		for p := 0; p < pair; p++ {
+			oldSegs, newSegs := diffWordSegs(diffLineBody(lines[i+p].Text), diffLineBody(lines[j+p].Text))
+			out[i+p] = oldSegs
+			out[j+p] = newSegs
+		}
+		i = k
+	}
+	return out
+}
+
+// diffLineBody strips the leading diff sign from a hunk line's text.
+func diffLineBody(text string) string {
+	if text == "" {
+		return ""
+	}
+	switch text[0] {
+	case '+', '-', ' ':
+		return text[1:]
+	}
+	return text
+}
+
+// splitWordSegsByLines maps a line's word segments onto the wrapped visual
+// lines, splitting a segment at a wrap boundary when wrapping cut inside it.
+func splitWordSegsByLines(segs []diffWordSeg, lines []string) [][]diffWordSeg {
+	out := make([][]diffWordSeg, len(lines))
+	if len(segs) == 0 {
+		return out
+	}
+	segIdx := 0
+	var segRunes []rune
+	segPos := 0
+	load := func() {
+		if segIdx < len(segs) {
+			segRunes = []rune(segs[segIdx].text)
+			segPos = 0
+		} else {
+			segRunes = nil
+		}
+	}
+	load()
+	for li, line := range lines {
+		remain := len([]rune(line))
+		var lineSegs []diffWordSeg
+		for remain > 0 && segIdx < len(segs) {
+			if segPos >= len(segRunes) {
+				segIdx++
+				load()
+				continue
+			}
+			take := len(segRunes) - segPos
+			if take > remain {
+				take = remain
+			}
+			part := string(segRunes[segPos : segPos+take])
+			changed := segs[segIdx].changed
+			if n := len(lineSegs); n > 0 && lineSegs[n-1].changed == changed {
+				lineSegs[n-1].text += part
+			} else {
+				lineSegs = append(lineSegs, diffWordSeg{text: part, changed: changed})
+			}
+			segPos += take
+			remain -= take
+			if segPos >= len(segRunes) {
+				segIdx++
+				load()
+			}
+		}
+		out[li] = lineSegs
+	}
+	return out
+}
+
+// truncateDiffText shortens text to fit within maxW, appending an ellipsis when
+// it has to be cut. It cuts only on rune boundaries and measures with the same
+// font the view draws with, so the result never overflows the widget or clips
+// mid-glyph. When even the ellipsis does not fit, it returns "".
+func truncateDiffText(text string, maxW float32, measure func(string) float32) string {
+	if text == "" || maxW <= 0 {
+		return ""
+	}
+	if measure(text) <= maxW {
+		return text
+	}
+	const ellipsis = "…"
+	ellW := measure(ellipsis)
+	if ellW > maxW {
+		return ""
+	}
+	runes := []rune(text)
+	avail := maxW - ellW
+	lo, hi := 0, len(runes)
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if measure(string(runes[:mid])) <= avail {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	prefix := strings.TrimRightFunc(string(runes[:lo]), unicode.IsSpace)
+	return prefix + ellipsis
+}
+
 // Draw paints every row.
 func (w *DiffViewWidget) Draw(_ widget.Context, canvas widget.Canvas) {
 	b := w.Bounds()
@@ -687,22 +974,53 @@ func (w *DiffViewWidget) drawFileHeader(canvas widget.Canvas, b geometry.Rect, r
 
 func (w *DiffViewWidget) drawHunkHeader(canvas widget.Canvas, b geometry.Rect, r *diffViewRow, y float32, cs tasteful.ColorScheme) {
 	canvas.DrawRect(geometry.NewRect(b.Min.X, y, b.Width(), 1), cs.Divider)
-	tw := w.measure(r.hunk.Header)
-	w.drawText(canvas, r.hunk.Header, geometry.NewRect(b.Min.X+tasteful.SpaceS, y, tw, r.height), cs.TextSecondary, widget.TextAlignLeft)
+	maxW := b.Width() - 2*tasteful.SpaceS
+	text := r.headerText
+	if text == "" {
+		text = truncateDiffText(r.hunk.Header, maxW, w.measure)
+	}
+	if text == "" {
+		return
+	}
+	tw := w.measure(text)
+	if maxW > 0 && tw > maxW {
+		tw = maxW
+	}
+	w.drawText(canvas, text, geometry.NewRect(b.Min.X+tasteful.SpaceS, y, tw, r.height), cs.TextSecondary, widget.TextAlignLeft)
+}
+
+// diffLineTintAlpha and diffWordTintAlpha are the alphas of the line-level
+// add/remove tint and the stronger changed-word tint drawn inside it.
+const (
+	diffLineTintAlpha = 0.12
+	diffWordTintAlpha = 0.32
+)
+
+func diffLineTint(cs tasteful.ColorScheme, kind byte) widget.Color {
+	switch kind {
+	case '+':
+		return cs.SyncOK.WithAlpha(diffLineTintAlpha)
+	case '-':
+		return cs.Danger.WithAlpha(diffLineTintAlpha)
+	}
+	return cs.Surface
+}
+
+func diffWordTint(cs tasteful.ColorScheme, kind byte) widget.Color {
+	switch kind {
+	case '+':
+		return cs.SyncOK.WithAlpha(diffWordTintAlpha)
+	case '-':
+		return cs.Danger.WithAlpha(diffWordTintAlpha)
+	}
+	return cs.Surface
 }
 
 func (w *DiffViewWidget) drawLine(canvas widget.Canvas, b geometry.Rect, r *diffViewRow, y float32, cs tasteful.ColorScheme) {
 	rect := geometry.NewRect(b.Min.X, y, b.Width(), r.height)
 	line := r.line
 
-	bg := cs.Surface
-	switch line.Kind {
-	case '+':
-		bg = cs.SyncOK.WithAlpha(0.12)
-	case '-':
-		bg = cs.Danger.WithAlpha(0.12)
-	}
-	canvas.DrawRect(rect, bg)
+	canvas.DrawRect(rect, diffLineTint(cs, line.Kind))
 
 	lineH := w.lineH
 
@@ -744,6 +1062,27 @@ func (w *DiffViewWidget) drawLine(canvas widget.Canvas, b geometry.Rect, r *diff
 	segments := r.wrapped
 	if segments == nil {
 		segments = []string{body}
+	}
+	if r.wordLines != nil {
+		for i, segs := range r.wordLines {
+			ly := y + float32(i)*lineH
+			if i == 0 && signW > 0 {
+				w.drawText(canvas, string(sign), geometry.NewRect(codeX, ly, signW, lineH), signColor, widget.TextAlignLeft)
+			}
+			x := codeX + signW
+			for _, seg := range segs {
+				if seg.text == "" {
+					continue
+				}
+				sw := w.measure(seg.text)
+				if seg.changed {
+					canvas.DrawRect(geometry.NewRect(x, ly, sw, lineH), diffWordTint(cs, line.Kind))
+				}
+				w.drawText(canvas, seg.text, geometry.NewRect(x, ly, sw, lineH), cs.Text, widget.TextAlignLeft)
+				x += sw
+			}
+		}
+		return
 	}
 	for i, seg := range segments {
 		ly := y + float32(i)*lineH

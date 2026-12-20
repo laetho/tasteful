@@ -635,3 +635,432 @@ func TestDiffViewWrapRenderPNG(t *testing.T) {
 		f.Close()
 	}
 }
+
+func TestSplitDiffTokens(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{"empty", "", nil},
+		{"word", "hello", []string{"hello"}},
+		{"words spaces punctuation", "Hello, world!", []string{"Hello", ",", " ", "world", "!"}},
+		{"runs", "  two  words ", []string{"  ", "two", "  ", "words", " "}},
+		{"identifier and number", "snake_case + 42", []string{"snake_case", " ", "+", " ", "42"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := splitDiffTokens(c.in)
+			if len(got) != len(c.want) {
+				t.Fatalf("splitDiffTokens(%q) = %q, want %q", c.in, got, c.want)
+			}
+			for i := range got {
+				if got[i] != c.want[i] {
+					t.Fatalf("token %d = %q, want %q (all: %q)", i, got[i], c.want[i], got)
+				}
+			}
+		})
+	}
+}
+
+func joinWordSegs(segs []diffWordSeg) string {
+	var sb strings.Builder
+	for _, s := range segs {
+		sb.WriteString(s.text)
+	}
+	return sb.String()
+}
+
+func changedWordText(segs []diffWordSeg) string {
+	var sb strings.Builder
+	for _, s := range segs {
+		if s.changed {
+			sb.WriteString(s.text)
+		}
+	}
+	return sb.String()
+}
+
+func diffLineRow(w *DiffViewWidget, kind byte) *diffViewRow {
+	for i := range w.rows {
+		if w.rows[i].kind == diffRowLine && w.rows[i].line.Kind == kind {
+			return &w.rows[i]
+		}
+	}
+	return nil
+}
+
+func TestDiffViewWordsMarksChangedWords(t *testing.T) {
+	theme := tasteful.New()
+	const oldBody = "The quick brown fox jumps over the lazy dog."
+	const newBody = "The quick red fox jumps over the lazy dog."
+	patch := "diff --git a/notes.md b/notes.md\n--- a/notes.md\n+++ b/notes.md\n" +
+		"@@ -1,1 +1,1 @@\n-" + oldBody + "\n+" + newBody + "\n"
+
+	w := DiffView(theme, patch, DiffViewHideFileHeader(), DiffViewWords())
+	oldRow := diffLineRow(w, '-')
+	newRow := diffLineRow(w, '+')
+	if oldRow == nil || newRow == nil {
+		t.Fatal("missing diff line rows")
+	}
+	if got := joinWordSegs(oldRow.wordSegs); got != oldBody {
+		t.Errorf("old segments rejoin to %q, want %q", got, oldBody)
+	}
+	if got := joinWordSegs(newRow.wordSegs); got != newBody {
+		t.Errorf("new segments rejoin to %q, want %q", got, newBody)
+	}
+	if got := changedWordText(oldRow.wordSegs); got != "brown" {
+		t.Errorf("changed old words = %q, want brown", got)
+	}
+	if got := changedWordText(newRow.wordSegs); got != "red" {
+		t.Errorf("changed new words = %q, want red", got)
+	}
+	if len(oldRow.wordSegs) != 3 {
+		t.Errorf("old segments = %d, want 3 merged runs (unchanged/changed/unchanged)", len(oldRow.wordSegs))
+	}
+
+	// Without the option there are no word segments.
+	plain := DiffView(theme, patch, DiffViewHideFileHeader())
+	for _, r := range plain.rows {
+		if r.kind == diffRowLine && len(r.wordSegs) != 0 {
+			t.Error("plain DiffView populated word segments without DiffViewWords")
+		}
+	}
+}
+
+func TestDiffViewWordsPairsRemovedAndAddedRuns(t *testing.T) {
+	theme := tasteful.New()
+	patch := `diff --git a/a.go b/a.go
+--- a/a.go
++++ b/a.go
+@@ -1,2 +1,1 @@
+-first line alpha
+-second line beta
++first line gamma
+`
+	w := DiffView(theme, patch, DiffViewHideFileHeader(), DiffViewWords())
+	var rem, add []*diffViewRow
+	for i := range w.rows {
+		r := &w.rows[i]
+		if r.kind != diffRowLine {
+			continue
+		}
+		if r.line.Kind == '-' {
+			rem = append(rem, r)
+		} else if r.line.Kind == '+' {
+			add = append(add, r)
+		}
+	}
+	if len(rem) != 2 || len(add) != 1 {
+		t.Fatalf("rows = %d removed, %d added; want 2 and 1", len(rem), len(add))
+	}
+	if got := changedWordText(rem[0].wordSegs); got != "alpha" {
+		t.Errorf("paired removed changed words = %q, want alpha", got)
+	}
+	if got := changedWordText(add[0].wordSegs); got != "gamma" {
+		t.Errorf("paired added changed words = %q, want gamma", got)
+	}
+	if len(rem[1].wordSegs) != 0 {
+		t.Errorf("unpaired removed line has %d word segments, want none", len(rem[1].wordSegs))
+	}
+
+	// Lines that are not a contiguous -run immediately followed by a +run are
+	// not paired.
+	unpaired := diffWordSegsForHunk([]DiffLine{
+		{Kind: '-', Text: "-old one"},
+		{Kind: ' ', Text: " same"},
+		{Kind: '+', Text: "+new one"},
+	})
+	for i, segs := range unpaired {
+		if len(segs) != 0 {
+			t.Errorf("line %d got unexpected word segments %v", i, segs)
+		}
+	}
+}
+
+func TestSplitWordSegsByLinesAcrossWrap(t *testing.T) {
+	segs := []diffWordSeg{
+		{text: "same ", changed: false},
+		{text: "changed words", changed: true},
+		{text: " tail", changed: false},
+	}
+	lines := []string{"same cha", "nged wo", "rds tail"}
+	got := splitWordSegsByLines(segs, lines)
+	if len(got) != len(lines) {
+		t.Fatalf("got %d lines, want %d", len(got), len(lines))
+	}
+	for i := range lines {
+		if join := joinWordSegs(got[i]); join != lines[i] {
+			t.Errorf("line %d = %q, want %q", i, join, lines[i])
+		}
+	}
+	var changed strings.Builder
+	for _, lineSegs := range got {
+		changed.WriteString(changedWordText(lineSegs))
+	}
+	if changed.String() != "changed words" {
+		t.Errorf("changed text across wrapped lines = %q, want %q", changed.String(), "changed words")
+	}
+}
+
+func TestDiffViewWordsWithWrap(t *testing.T) {
+	theme := tasteful.New()
+	const oldBody = "This is a fairly long paragraph that will wrap over several visual lines at the narrow width used in the test, and it ends with oldword."
+	const newBody = "This is a fairly long paragraph that will wrap over several visual lines at the narrow width used in the test, and it ends with newword."
+	patch := "diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n" +
+		"@@ -1,1 +1,1 @@\n-" + oldBody + "\n+" + newBody + "\n"
+
+	const width = 180
+	w := DiffView(theme, patch, DiffViewHideFileHeader(), DiffViewWrap(), DiffViewWords())
+	w.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(width, 1000)))
+	oldRow, newRow := diffLineRow(w, '-'), diffLineRow(w, '+')
+	if oldRow == nil || newRow == nil {
+		t.Fatal("missing diff line rows")
+	}
+	if len(oldRow.wrapped) < 2 || len(newRow.wrapped) < 2 {
+		t.Fatalf("expected wrapped lines: old=%d new=%d", len(oldRow.wrapped), len(newRow.wrapped))
+	}
+	check := func(name string, r *diffViewRow, wantChanged string) {
+		t.Helper()
+		if len(r.wordLines) != len(r.wrapped) {
+			t.Fatalf("%s: %d word lines, want %d wrapped", name, len(r.wordLines), len(r.wrapped))
+		}
+		var all strings.Builder
+		changedLine := -1
+		for i, line := range r.wordLines {
+			joined := joinWordSegs(line)
+			if joined != r.wrapped[i] {
+				t.Errorf("%s line %d segments rejoin to %q, want %q", name, i, joined, r.wrapped[i])
+			}
+			all.WriteString(joined)
+			if changedWordText(line) != "" {
+				changedLine = i
+			}
+		}
+		if all.String() != joinWordSegs(r.wordSegs) {
+			t.Errorf("%s wrapped word lines rejoin to %q, want %q", name, all.String(), joinWordSegs(r.wordSegs))
+		}
+		var changed strings.Builder
+		for _, line := range r.wordLines {
+			changed.WriteString(changedWordText(line))
+		}
+		if changed.String() != wantChanged {
+			t.Errorf("%s changed words = %q, want %q", name, changed.String(), wantChanged)
+		}
+		if changedLine <= 0 {
+			t.Errorf("%s changed word is on visual line %d, want a continuation line", name, changedLine)
+		}
+	}
+	check("old", oldRow, "oldword")
+	check("new", newRow, "newword")
+}
+
+type tintRect struct {
+	rect  geometry.Rect
+	color widget.Color
+}
+
+type tintRecordingCanvas struct {
+	*recordingCanvas
+	rects []tintRect
+}
+
+func (c *tintRecordingCanvas) DrawRect(r geometry.Rect, col widget.Color) {
+	c.rects = append(c.rects, tintRect{rect: r, color: col})
+	c.recordingCanvas.DrawRect(r, col)
+}
+
+func alphaNear(got, want float32) bool {
+	d := got - want
+	if d < 0 {
+		d = -d
+	}
+	return d < 0.001
+}
+
+func TestDiffViewWordsDrawsStrongerWordTint(t *testing.T) {
+	patch := `diff --git a/notes.md b/notes.md
+--- a/notes.md
++++ b/notes.md
+@@ -1,1 +1,1 @@
+-The quick brown fox.
++The quick red fox.
+`
+	for _, tc := range []struct {
+		name string
+		th   *tasteful.Theme
+	}{
+		{"light", tasteful.New()},
+		{"dark", tasteful.NewDark()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := DiffView(tc.th, patch, DiffViewHideFileHeader(), DiffViewWords())
+			ctx := widget.NewContext()
+			const width = 360
+			w.Layout(ctx, geometry.Loose(geometry.Sz(width, 1000)))
+			cv := &tintRecordingCanvas{recordingCanvas: &recordingCanvas{}}
+			w.Draw(ctx, cv)
+
+			lineRects, wordRects := 0, 0
+			for _, r := range cv.rects {
+				switch {
+				case alphaNear(r.color.A, diffWordTintAlpha):
+					wordRects++
+					if r.rect.Width() <= 0 || r.rect.Width() >= width {
+						t.Errorf("word tint width = %v, want between 0 and the view width %d", r.rect.Width(), width)
+					}
+				case alphaNear(r.color.A, diffLineTintAlpha):
+					lineRects++
+				}
+			}
+			if lineRects < 2 {
+				t.Errorf("line tint rects = %d, want at least 2 (removed and added lines)", lineRects)
+			}
+			if wordRects < 2 {
+				t.Errorf("word tint rects = %d, want at least 2 (changed word on each line)", wordRects)
+			}
+			if diffWordTintAlpha <= diffLineTintAlpha {
+				t.Errorf("word tint alpha %v not stronger than line tint alpha %v", diffWordTintAlpha, diffLineTintAlpha)
+			}
+		})
+	}
+}
+
+func TestTruncateDiffText(t *testing.T) {
+	measure := func(s string) float32 { return float32(len([]rune(s))) * 10 }
+	cases := []struct {
+		name string
+		in   string
+		maxW float32
+		want string
+	}{
+		{"empty", "", 100, ""},
+		{"fits", "abcdef", 60, "abcdef"},
+		{"truncates", "abcdef", 55, "abcd…"},
+		{"ellipsis only", "abcdef", 10, "…"},
+		{"not even ellipsis", "abcdef", 9, ""},
+		{"zero width", "abcdef", 0, ""},
+		{"trims trailing space", "abc def", 50, "abc…"},
+		{"rune boundary", "aé中b", 31, "aé…"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := truncateDiffText(c.in, c.maxW, measure)
+			if got != c.want {
+				t.Fatalf("truncateDiffText(%q, %v) = %q, want %q", c.in, c.maxW, got, c.want)
+			}
+			if measure(got) > c.maxW {
+				t.Fatalf("result %q measures %v, exceeds max width %v", got, measure(got), c.maxW)
+			}
+		})
+	}
+}
+
+func hunkRow(w *DiffViewWidget) *diffViewRow {
+	for i := range w.rows {
+		if w.rows[i].kind == diffRowHunk {
+			return &w.rows[i]
+		}
+	}
+	return nil
+}
+
+func TestDiffViewHunkHeaderTruncatesAtNarrowWidth(t *testing.T) {
+	theme := tasteful.New()
+	const header = "@@ -12,34 +56,78 @@ func reviewPanel(ctx context.Context, request string) error {"
+	patch := "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n" + header + "\n-old\n+new\n"
+
+	for _, width := range []float32{90, 140, 220, 292} {
+		w := DiffView(theme, patch, DiffViewHideFileHeader())
+		w.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(width, 1000)))
+		r := hunkRow(w)
+		if r == nil {
+			t.Fatalf("width %v: no hunk row", width)
+		}
+		avail := width - 2*tasteful.SpaceS
+		got := r.headerText
+		if got == header {
+			t.Fatalf("width %v: header was not truncated", width)
+		}
+		if !strings.HasSuffix(got, "…") {
+			t.Errorf("width %v: header %q does not end with an ellipsis", width, got)
+		}
+		if !strings.HasPrefix(header, strings.TrimSuffix(got, "…")) {
+			t.Errorf("width %v: header %q is not a rune prefix of the full header", width, got)
+		}
+		if width >= 292 && !strings.HasPrefix(got, "@@ -12,34 +56,78 @@") {
+			t.Errorf("width %v: truncated header lost the hunk range: %q", width, got)
+		}
+		if m := w.measure(got); m > avail+0.01 {
+			t.Errorf("width %v: truncated header measures %v, exceeds available %v", width, m, avail)
+		}
+	}
+
+	// The draw path paints the fitted header, never the overflowing original.
+	w := DiffView(theme, patch, DiffViewHideFileHeader())
+	ctx := widget.NewContext()
+	w.Layout(ctx, geometry.Loose(geometry.Sz(292, 1000)))
+	r := hunkRow(w)
+	cv := &recordingCanvas{}
+	w.Draw(ctx, cv)
+	truncated, full := false, false
+	for _, s := range cv.drawTexts {
+		if s == r.headerText {
+			truncated = true
+		}
+		if s == header {
+			full = true
+		}
+	}
+	if !truncated {
+		t.Error("draw path did not paint the truncated hunk header")
+	}
+	if full {
+		t.Error("draw path painted the full overflowing hunk header")
+	}
+}
+
+func TestDiffViewHunkHeaderUnchangedWhenWide(t *testing.T) {
+	theme := tasteful.New()
+	const header = "@@ -1,3 +1,3 @@ func short()"
+	patch := "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n" + header + "\n-old\n+new\n"
+	w := DiffView(theme, patch, DiffViewHideFileHeader())
+	w.Layout(widget.NewContext(), geometry.Loose(geometry.Sz(1600, 1000)))
+	r := hunkRow(w)
+	if r == nil {
+		t.Fatal("no hunk row")
+	}
+	if r.headerText != header {
+		t.Errorf("wide width header = %q, want unchanged %q", r.headerText, header)
+	}
+}
+
+func TestDiffViewWordsRenderPNG(t *testing.T) {
+	dir := os.Getenv("DIFFVIEW_PNG_DIR")
+	if dir == "" {
+		t.Skip("set DIFFVIEW_PNG_DIR to write the word-diff sample render PNG there")
+	}
+	const patch = `diff --git a/notes.md b/notes.md
+--- a/notes.md
++++ b/notes.md
+@@ -1,2 +1,2 @@ notes section heading that is long enough to truncate at narrow width
+-The quick brown fox jumps over the lazy dog in a long paragraph that wraps across a narrow review panel.
++The quick red fox leaps over the lazy dog in a long paragraph that wraps across a narrow review panel.
+`
+	names := map[string]*tasteful.Theme{"light": tasteful.New(), "dark": tasteful.NewDark()}
+	for name, th := range names {
+		w := DiffView(th, patch, DiffViewHideFileHeader(), DiffViewWrap(), DiffViewWords())
+		r := offscreen.NewRenderer(292, 240, offscreen.WithTheme(th.AsTheme()))
+		r.Render(primitives.HBox(primitives.Expanded(w)))
+		path := filepath.Join(dir, "diffview-words-"+name+".png")
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatalf("create %s: %v", path, err)
+		}
+		if err := png.Encode(f, r.Image()); err != nil {
+			f.Close()
+			t.Fatalf("encode %s: %v", path, err)
+		}
+		f.Close()
+	}
+}
