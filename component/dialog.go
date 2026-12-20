@@ -38,7 +38,7 @@ func Dialog(theme *tasteful.Theme, opts ...DialogOption) *DialogWidget {
 	// Wrap the content in a ScrollArea so tall content scrolls instead of
 	// overflowing the dialog. The raw content is still measured directly so the
 	// dialog can grow to its natural (uncapped) height first.
-	w := &DialogWidget{cfg: cfg, painter: painter}
+	w := &DialogWidget{cfg: cfg, theme: theme, painter: painter}
 	if cfg.content != nil {
 		w.contentArea = ScrollArea(theme, cfg.content)
 	}
@@ -57,6 +57,7 @@ type DialogWidget struct {
 	widget.WidgetBase
 
 	cfg     dialogConfig
+	theme   *tasteful.Theme
 	painter dialog.Painter
 	visible bool
 	surface *dialogSurface
@@ -309,7 +310,7 @@ func (s *dialogSurface) Draw(ctx widget.Context, canvas widget.Canvas) {
 	}
 	d := s.dialog
 
-	canvas.DrawRect(s.Bounds(), dialogBackdropColor)
+	canvas.DrawRect(s.Bounds(), modalScrim(d.theme))
 
 	windowSize := ctx.WindowSize()
 	dialogBounds := d.computeBounds(ctx, windowSize)
@@ -502,9 +503,6 @@ const (
 	dialogActionPaddingX  float32 = 12 // tasteful.SpaceSM
 	dialogActionSpacing   float32 = 8  // tasteful.SpaceS
 )
-
-// dialogBackdropColor is the semi-transparent scrim drawn behind the dialog.
-var dialogBackdropColor = widget.RGBA(0, 0, 0, 0.5)
 
 // Compile-time interface checks.
 var (

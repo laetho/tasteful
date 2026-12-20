@@ -2,6 +2,7 @@ package component
 
 import (
 	"image"
+	"math"
 	"reflect"
 	"testing"
 
@@ -131,6 +132,55 @@ func textBandCount(img *image.RGBA) int {
 		}
 	}
 	return bands
+}
+
+// TestFieldMarkerGapScalesWithTextScale guards the required marker's spacing:
+// the gap must follow the theme's TextScale so the asterisk keeps a clear,
+// proportional gap from the label instead of crowding/overlapping it at the
+// default desktop text size. A fixed tiny gap (the old SpaceXXS) was found to
+// overlap the label's last glyph once the text size was raised.
+func TestFieldMarkerGapScalesWithTextScale(t *testing.T) {
+	th := tasteful.New()
+	if got := fieldMarkerGap(th); got != tasteful.SpaceXSM {
+		t.Fatalf("scale-1 marker gap = %v, want %v", got, tasteful.SpaceXSM)
+	}
+	th.TextScale = 1.25
+	if got, want := fieldMarkerGap(th), tasteful.SpaceXSM*1.25; math.Abs(float64(got-want)) > 1e-3 {
+		t.Fatalf("scaled marker gap = %v, want %v", got, want)
+	}
+}
+
+// findLabelRow returns the horizontal label row (label text + required marker)
+// inside a Field, or nil.
+func findLabelRow(w widget.Widget) *primitives.BoxWidget {
+	b, ok := w.(*primitives.BoxWidget)
+	if ok && b.ResolvedDirection() == primitives.DirectionHorizontal {
+		if findTextContent(b, "*") != nil {
+			return b
+		}
+	}
+	if c, ok := w.(interface{ Children() []widget.Widget }); ok {
+		for _, ch := range c.Children() {
+			if found := findLabelRow(ch); found != nil {
+				return found
+			}
+		}
+	}
+	return nil
+}
+
+// TestFieldRequiredMarkerUsesScaledGap verifies the Field builds the required
+// marker with the scaled gap rather than a fixed tiny spacer.
+func TestFieldRequiredMarkerUsesScaledGap(t *testing.T) {
+	th := tasteful.New()
+	box := Field(th, FieldLabel("Workspace"), FieldRequired(true), FieldControl(fixedBox(10, 10)))
+	row := findLabelRow(box)
+	if row == nil {
+		t.Fatal("required label row not found")
+	}
+	if got := row.Style().Gap; got != fieldMarkerGap(th) {
+		t.Fatalf("required label row gap = %v, want %v", got, fieldMarkerGap(th))
+	}
 }
 
 // TestFieldHintReservesWrappedHeight verifies a long hint in a narrow Field

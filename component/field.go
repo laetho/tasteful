@@ -83,9 +83,12 @@ func Field(theme *tasteful.Theme, opts ...FieldOption) *primitives.BoxWidget {
 		if cfg.required {
 			labelParts = append(labelParts, primitives.Text("*").FontSize(theme.FontSize(tasteful.SizeSecondary)).Color(cs.Danger))
 		}
-		// SpaceXXS keeps the required marker from crowding the label's last glyph
-		// while staying tight enough not to read as a separate word.
-		children = append(children, primitives.HBox(labelParts...).Gap(tasteful.SpaceXXS))
+		// fieldMarkerGap scales with the theme's TextScale. The required
+		// asterisk's glyph carries a small left bearing, so a fixed tiny gap
+		// (SpaceXXS) crowds — and at a raised desktop text size overlaps — the
+		// label's last glyph. Scaling the gap keeps a clear, proportional
+		// space while staying tight enough not to read as a separate word.
+		children = append(children, primitives.HBox(labelParts...).Gap(fieldMarkerGap(theme)))
 	}
 	if cfg.control != nil {
 		children = append(children, cfg.control)

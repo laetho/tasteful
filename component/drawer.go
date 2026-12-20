@@ -135,12 +135,7 @@ func (d *DrawerWidget) Layout(ctx widget.Context, c geometry.Constraints) geomet
 	return size
 }
 
-func (d *DrawerWidget) scrim() widget.Color {
-	if d.theme != nil {
-		return d.theme.Colors.Backdrop
-	}
-	return tasteful.Light().Backdrop
-}
+func (d *DrawerWidget) scrim() widget.Color { return modalScrim(d.theme) }
 
 // Draw paints the content, then the scrim and panel when open.
 func (d *DrawerWidget) Draw(ctx widget.Context, canvas widget.Canvas) {

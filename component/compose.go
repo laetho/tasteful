@@ -8,7 +8,11 @@
 
 package component
 
-import "github.com/laetho/tasteful"
+import (
+	"github.com/gogpu/ui/widget"
+
+	"github.com/laetho/tasteful"
+)
 
 // colorsOf returns the theme's color scheme, falling back to the light
 // palette when theme is nil (matching the painter constructors).
@@ -56,6 +60,33 @@ func motionOf(theme *tasteful.Theme) tasteful.Motion {
 
 // cardRadius is the Tasteful corner radius for cards, from the theme.
 func cardRadius(theme *tasteful.Theme) float32 { return theme.Radii().M }
+
+// fieldMarkerGap is the horizontal gap between a field label and its required
+// marker. It follows the theme's TextScale so the asterisk keeps a clear,
+// proportional gap from the label's last glyph (via [tasteful.Theme.FontSize],
+// which scales its argument by the theme's text size rather than treating it as
+// a font size).
+func fieldMarkerGap(theme *tasteful.Theme) float32 { return theme.FontSize(tasteful.SpaceXSM) }
+
+// modalScrimDarkAlpha is the scrim alpha behind modal surfaces in dark themes.
+// Dark content sits close to the dark window background, so the Backdrop
+// token's alpha leaves covered content readable and it reads as live. It stays
+// below 1 so the covered layout is faintly visible as a modal cue.
+const modalScrimDarkAlpha = 0.65
+
+// modalScrim is the colour drawn over content behind a modal surface (a Drawer
+// panel or a Dialog): the theme's Backdrop in light themes and a stronger black
+// in dark ones. The Backdrop token itself is left alone because popovers also
+// use it for their shadow. A nil theme uses the light palette.
+func modalScrim(theme *tasteful.Theme) widget.Color {
+	if theme == nil {
+		return tasteful.Light().Backdrop
+	}
+	if theme.IsDark() {
+		return widget.RGBA(0, 0, 0, modalScrimDarkAlpha)
+	}
+	return theme.Colors.Backdrop
+}
 
 // pillRadius is the Tasteful "fully rounded" radius used for pills and tags,
 // from the theme.
