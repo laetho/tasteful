@@ -148,10 +148,11 @@ func TextArea(theme *tasteful.Theme, opts ...TextAreaOption) *TextAreaWidget {
 		cfg.value = state.NewSignal[string]("")
 	}
 	ta := &TextAreaWidget{
-		theme: theme,
-		cfg:   cfg,
-		cs:    colorsOf(theme),
-		caret: utf8.RuneCountInString(cfg.value.Get()),
+		theme:  theme,
+		cfg:    cfg,
+		cs:     colorsOf(theme),
+		caret:  utf8.RuneCountInString(cfg.value.Get()),
+		anchor: -1,
 	}
 	ta.SetVisible(true)
 	ta.SetEnabled(true)
@@ -166,7 +167,12 @@ type TextAreaWidget struct {
 	cfg   textAreaConfig
 	cs    tasteful.ColorScheme
 
-	caret      int      // rune index into the value
+	caret int // rune index into the value
+	// anchor is the selection's fixed end (a rune index), or -1 when nothing
+	// is selected; the selection runs between anchor and caret. dragging is
+	// set while a mouse press extends it.
+	anchor     int
+	dragging   bool
 	lines      []string // wrapped visual lines (rebuilt in Layout)
 	lineStarts []int    // rune offset where each visual line begins
 	hovered    bool
@@ -203,6 +209,7 @@ func (t *TextAreaWidget) valueString() string { return t.cfg.value.Get() }
 
 // setText replaces the value and resets the caret to the end.
 func (t *TextAreaWidget) setText(s string) {
+	t.anchor = -1
 	t.cfg.value.Set(s)
 	t.caret = utf8.RuneCountInString(s)
 	t.MarkNeedsLayout()
@@ -361,6 +368,7 @@ func (t *TextAreaWidget) ReplaceRange(start, end int, text string) {
 	out = append(out, rs[end:]...)
 	t.cfg.value.Set(string(out))
 	t.caret = start + len(ins)
+	t.anchor = -1
 	t.MarkNeedsLayout()
 	t.SetNeedsRedraw(true)
 }
@@ -664,6 +672,7 @@ func (t *TextAreaWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 			canvas.DrawText(t.cfg.placeholder, geometry.NewRect(content.Min.X, y, content.Width(), lineH), font, cs.TextSecondary, false, widget.TextAlignLeft)
 		}
 	} else {
+		t.drawSelection(canvas, content, font, lineH)
 		for i, line := range t.lines {
 			y := t.lineTop(content, i)
 			if y >= content.Max.Y {
@@ -778,10 +787,20 @@ func (t *TextAreaWidget) Event(ctx widget.Context, e event.Event) bool {
 	if t.keyPreHandler != nil && t.keyPreHandler(ctx, ke) {
 		return true
 	}
+	if t.clipboardKey(ke) {
+		t.clampCaret()
+		t.MarkNeedsLayout()
+		t.SetNeedsRedraw(true)
+		return true
+	}
 	switch ke.Key {
 	case event.KeyEnter:
 		if ke.IsShift() && t.cfg.onSubmit != nil {
+			t.deleteSelection()
 			t.insertNewline()
+		} else if t.cfg.onSubmit == nil {
+			t.deleteSelection()
+			t.submit()
 		} else {
 			t.submit()
 		}
@@ -789,23 +808,18 @@ func (t *TextAreaWidget) Event(ctx widget.Context, e event.Event) bool {
 		t.SetNeedsRedraw(true)
 		return true
 	case event.KeyBackspace:
-		t.backspace()
+		if !t.deleteSelection() {
+			t.backspace()
+		}
 	case event.KeyDelete:
-		t.deleteForward()
-	case event.KeyLeft:
-		t.moveLeft()
-	case event.KeyRight:
-		t.moveRight()
-	case event.KeyHome:
-		t.home()
-	case event.KeyEnd:
-		t.end()
-	case event.KeyUp:
-		t.up()
-	case event.KeyDown:
-		t.down()
+		if !t.deleteSelection() {
+			t.deleteForward()
+		}
+	case event.KeyLeft, event.KeyRight, event.KeyHome, event.KeyEnd, event.KeyUp, event.KeyDown:
+		t.moveCaret(ke.Key, ke.IsShift())
 	default:
 		if ke.HasRune() && !ke.IsCtrl() && !ke.IsAlt() {
+			t.deleteSelection()
 			t.insertRune(ke.Rune)
 		} else {
 			return false
@@ -818,19 +832,58 @@ func (t *TextAreaWidget) Event(ctx widget.Context, e event.Event) bool {
 }
 
 func (t *TextAreaWidget) mouse(ctx widget.Context, me *event.MouseEvent) bool {
-	if me.MouseType != event.MousePress || me.Button != event.ButtonLeft {
-		return false
-	}
-	if !t.Bounds().Contains(me.Position) {
-		return false
-	}
 	var owner widget.Widget = t
 	if t.focusOwner != nil {
 		owner = t.focusOwner
 	}
+	switch me.MouseType {
+	case event.MouseMove, event.MouseDrag:
+		// A press inside the field captured the pointer, so the drag keeps
+		// extending the selection even outside the field.
+		if !t.dragging {
+			return false
+		}
+		t.placeCaret(me.Position)
+		t.SetNeedsRedraw(true)
+		return true
+	case event.MouseRelease:
+		if !t.dragging {
+			return false
+		}
+		t.dragging = false
+		if cap, ok := ctx.(widget.PointerCapturer); ok {
+			cap.ReleasePointer(owner)
+		}
+		if t.anchor == t.caret {
+			t.anchor = -1
+		}
+		t.SetNeedsRedraw(true)
+		return true
+	case event.MousePress:
+	default:
+		return false
+	}
+	if me.Button != event.ButtonLeft || !t.Bounds().Contains(me.Position) {
+		return false
+	}
 	ctx.RequestFocus(owner)
 	t.restartBlink(ctx)
+	if me.Modifiers().IsShift() {
+		// Shift+click extends the selection from where the caret was.
+		if t.anchor < 0 {
+			t.anchor = t.caret
+		}
+	} else {
+		t.anchor = -1
+	}
 	t.placeCaret(me.Position)
+	if t.anchor < 0 {
+		t.anchor = t.caret
+	}
+	t.dragging = true
+	if cap, ok := ctx.(widget.PointerCapturer); ok {
+		cap.CapturePointer(owner)
+	}
 	t.MarkNeedsLayout()
 	t.SetNeedsRedraw(true)
 	return true
