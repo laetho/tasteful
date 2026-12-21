@@ -125,6 +125,7 @@ implementation; every other `gogpu/ui` core widget is ported as
 | SectionList | `component.SectionList(theme, opts...)` | custom widget (single-choice, group headings, a11y) |
 | PopupMenu | `component.PopupMenu(theme, items, opts...)` | custom widget (overlay menu: icons/checks, shortcuts, headers, separators, mouse+keyboard, a11y) |
 | TextAreaCompletion | `component.TextAreaCompletion(theme, text, opts...)` | custom widget (overlay completion popup anchored to a `TextArea` caret: triggers on a char, groups, filters as you type, keyboard select) |
+| Editor | `component.Editor(theme, opts...)` | custom widget (syntax-highlighted editable code view with a line-number gutter and undo/redo) |
 
 Divider, Card, Alert, Tag, Skeleton, Link, Breadcrumbs, Surface, PanelHeader,
 EmptyState, LoadingRow and ErrorRow have no `gogpu/ui` core widget; they are

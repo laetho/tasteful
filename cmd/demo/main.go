@@ -354,6 +354,17 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(
+			card(theme, "Editor", component.Editor(theme,
+				component.EditorValue(demoEditorSig),
+				component.EditorLanguage("go"),
+			)),
+			card(theme, "Editor · read-only", component.Editor(theme,
+				component.EditorValue(demoEditorROSig),
+				component.EditorLanguage("go"),
+				component.EditorReadOnly(),
+			)),
+		),
+		row(
 			card(theme, "Dropdown", primitives.Box(
 				primitives.Box(component.Dropdown(theme,
 					dropdown.Items("One", "Two", "Three"),
@@ -1026,14 +1037,41 @@ func row(children ...widget.Widget) widget.Widget {
 
 // Layout state for the ScrollArea, PanelSplit and SideNav cards lives outside
 // the tree, so the offset, the dragged width and the nav collapse survive the
-// rebuild a colour-set switch performs.
+// rebuild a colour-set switch performs. The editor buffers are held the same
+// way so edits survive a colour-set switch.
 var (
 	demoScrollOffset  = state.NewSignal[float32](0)
 	demoPanelSize     = state.NewSignal[float32](110)
 	demoNavCollapsed  = state.NewSignal[bool](true)
 	demoTextAreaSig   = state.NewSignal[string]("Write a system prompt…")
 	demoCompletionSig = state.NewSignal[string]("")
+	demoEditorSig     = state.NewSignal[string](editorDemoCode)
+	demoEditorROSig   = state.NewSignal[string](editorDemoReadOnlyCode)
 )
+
+// editorDemoCode is the editable Go snippet seeded into the Editor showcase
+// card.
+const editorDemoCode = `package main
+
+import "fmt"
+
+func main() {
+	// Greet the user.
+	name := "world"
+	fmt.Printf("hello, %s\n", name)
+}
+`
+
+// editorDemoReadOnlyCode is the read-only Go snippet shown next to it.
+const editorDemoReadOnlyCode = `func readOnly() int {
+	// Selectable and copyable, but not editable.
+	sum := 0
+	for i := 1; i <= 4; i++ {
+		sum += i
+	}
+	return sum
+}
+`
 
 // completionDemoItems returns a small grouped candidate list for the Completion
 // showcase card, mirroring how a chat app lists mentionable agents.

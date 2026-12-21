@@ -12,6 +12,8 @@ github.com/go-webgpu/goffi v0.6.10 h1:jzrLGwI8OiDm4T58xQX3qGZO0lzv0hUbn0WcOoVMd9
 github.com/go-webgpu/goffi v0.6.10/go.mod h1:0HKm3HU9xNd08zOXeL6QMq0K1/AP46J5NFob6Kh0MdM=
 github.com/go-webgpu/webgpu v0.6.2 h1:H5s70JcHw8papuh3ea/8SDxIYMY6sK9ECNES3SsBSZU=
 github.com/go-webgpu/webgpu v0.6.2/go.mod h1:UqjPbDyHmpnX+hp2aInEvXXd+WOSGug3dPvg7O3Tra4=
+github.com/gogpu/editor v0.0.0-20261216144231-288ea74169f1 h1:TsKW9FvVhUh/0IFasUc69UE6HvceZUYNu8C6pu1PuKU=
+github.com/gogpu/editor v0.0.0-20261216144231-288ea74169f1/go.mod h1:ItpmQ8pDkZqVFrsfW7q98owewcEF5rdfNuNKnHWzPG8=
 github.com/gogpu/gg v0.52.11 h1:UUwdX2rPQYdb8cW6ZzFCg2PGqcrJSM7nYs4SZ9dGEQE=
 github.com/gogpu/gg v0.52.11/go.mod h1:oWnUanGfnFfOHGjrOJJf2C/Q1lRJ3wNGU3evBSFPnT4=
 github.com/gogpu/gogpu v0.56.4 h1:ty7/2fOdbWvLub3kqvWgwx4r0ajLImKkPRM26m5fDoc=

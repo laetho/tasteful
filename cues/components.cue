@@ -399,6 +399,74 @@ Components: {
 			}
 		}
 	}
+	editor: #Component & {
+		name:    "editor"
+		tag:     "editor"
+		painter: "component.Editor (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			value: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Initial text (the editor is two-way bound to a signal)."
+			}
+			placeholder: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Hint shown while empty and unfocused."
+			}
+			language: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Language passed to the syntax highlighter; empty renders plain text."
+			}
+			minLines: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Minimum visible line count (default 6)."
+			}
+			maxLines: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Visible line cap; content past it scrolls (default 24)."
+			}
+			padding: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Content padding (horizontal, vertical) in logical pixels."
+			}
+			readOnly: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Renders the editor selectable but not editable."
+			}
+			bare: #Prop & {
+				type:        "boolean"
+				optional:    true
+				description: "Draws the editor without a surface fill, border or focus ring."
+			}
+			label: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Accessibility label for the editor."
+			}
+			tabWidth: #Prop & {
+				type:        "number"
+				optional:    true
+				description: "Width in spaces a tab is rendered as (default 4)."
+			}
+			onSubmit: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Callback invoked on Enter; when set, Shift+Enter inserts a newline."
+			}
+			onChange: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Callback invoked with the buffer text after every edit."
+			}
+		}
+	}
 	emptystate: #Component & {
 		name:    "emptystate"
 		tag:     "emptystate"

@@ -1,6 +1,6 @@
 # Tasteful Component Design System for `gogpu/ui`
 
-A component design system for `gogpu/ui`: an Oxide-neutral palette with the Dramasearch green accent, near-neutral surfaces, and a compact Assistant type scale.
+A component design system for `gogpu/ui`: a violet accent, soft purple surfaces, and a compact Assistant type scale.
 
 Start with the [getting-started guide](getting-started.md).
 
@@ -24,6 +24,7 @@ Start with the [getting-started guide](getting-started.md).
 | [divider](components/divider.md) | `component.Divider (composition)` | `core/divider` |
 | [docking](components/docking.md) | `tasteful.DockingPainter` | `core/docking` |
 | [dropdown](components/dropdown.md) | `tasteful.DropdownPainter` | `core/dropdown` |
+| [editor](components/editor.md) | `component.Editor (composition)` | `core/editor` |
 | [emptystate](components/emptystate.md) | `component.EmptyState (composition)` | `core/emptystate` |
 | [errorrow](components/errorrow.md) | `component.ErrorRow (composition)` | `core/errorrow` |
 | [eyebrow](components/eyebrow.md) | `component.Eyebrow (composition)` | `core/eyebrow` |
@@ -77,34 +78,34 @@ Start with the [getting-started guide](getting-started.md).
 | Token | Light | Dark | Description |
 | --- | --- | --- | --- |
 | `accent` | `#1F5F4A` | `#8FD3B8` | Primary brand color (Dramasearch green). |
-| `accentStrong` | `#5B57D1` | `#BEB9FF` | Darker/lighter accent for emphasis and active states. |
-| `accentText` | `#FFFFFF` | `#121212` | Foreground color rendered on top of accent. |
+| `accentStrong` | `#174A3A` | `#A3EFCB` | Darker/lighter accent for emphasis and active states. Oxide green-1100 in dark. |
+| `accentText` | `#FFFFFF` | `#0B0E12` | Foreground color rendered on top of accent. |
 | `backdrop` | `#00000059` | `#00000080` | Scrim behind modal dialogs. |
-| `background` | `#FFFFFF` | `#121212` | Application canvas / window background. |
-| `cardHover` | `#D9D9E5` | `#3F3E4C` | Hover state for cards. |
-| `chrome` | `#FFFFFF` | `#232329` | Background of application chrome: sidebars, rails and window frames. |
-| `controlBg` | `#F4F4F8` | `#34333D` | Background of interactive controls (segmented, etc.). |
-| `danger` | `#C92A2A` | `#FFA8A5` | Error / destructive color. |
-| `dangerBg` | `#FFF0F0` | `#FFA8A51F` | Tinted background for danger surfaces. |
-| `dangerBorder` | `#D98B84E6` | `#FFA8A566` | Border color of danger surfaces. |
-| `divider` | `#00000021` | `#55545F` | Color of thin separators. Tuned to ≥1.5:1 against the dark Surface so rules read on cards. |
-| `framePurple` | `#7048E8` | `#9775FA` | Accent used for slide framing handles. |
-| `framePurpleSoft` | `#7048E81F` | `#9775FA29` | Tinted background for slide frames. |
-| `inputBg` | `#0000000A` | `#1A1A1E` | Background of text inputs. |
-| `inputBorder` | `#00000080` | `#FFFFFF80` | Border color of text inputs. Tuned to ≥3:1 against the input surface (WCAG 1.4.11). |
-| `modalBg` | `#FFFFFF` | `#232329` | Background of modal dialogs. |
-| `rowSelected` | `#D7D5FF` | `#48467A` | Background of a selected row / tree item. |
-| `rowSelectedText` | `#030064` | `#E0DFFF` | Foreground color of a selected row. |
-| `surface` | `#E6E6EF` | `#34333D` | Default card / panel surface color. |
-| `surfaceHover` | `#ECECF4` | `#34333D` | Hover state for rows and list items. |
-| `surfaceVariant` | `#F4F4F8` | `#34333D` | Subtle surface for controls and secondary panels. |
-| `switchOff` | `#00000052` | `#131316` | Track color of an off switch. |
+| `background` | `#FBFBF9` | `#0B0E12` | Application canvas / window background. |
+| `cardHover` | `#E6E6E6` | `#303235` | Hover state for cards. Oxide neutral-1000 / neutral-300. |
+| `chrome` | `#FBFBF9` | `#131519` | Background of application chrome: sidebars, rails and window frames. Oxide neutral-50 in dark. |
+| `controlBg` | `#F7F7F7` | `#1F2124` | Background of interactive controls (segmented, etc.). |
+| `danger` | `#97373B` | `#FF6785` | Error / destructive color. Oxide red-500 / red-800. |
+| `dangerBg` | `#FFE8EA` | `#FF67851F` | Tinted background for danger surfaces. Oxide red-1300, or red-800 at 0.12 in dark. |
+| `dangerBorder` | `#BC495399` | `#FF678566` | Border color of danger surfaces. Oxide red-600 at 0.6, or red-800 at 0.4 in dark. |
+| `divider` | `#E4E3DC` | `#303235` | Color of thin separators. Oxide neutral-300 in dark. |
+| `framePurple` | `#8F5CAD` | `#C58AFF` | Accent used for slide framing handles. Oxide purple-600 / purple-800. |
+| `framePurpleSoft` | `#8F5CAD1F` | `#C58AFF29` | Tinted background for slide frames. Oxide purple at 0.12 light / 0.16 dark. |
+| `inputBg` | `#00000008` | `#181A1D` | Background of text inputs. Oxide neutral-100 in dark. |
+| `inputBorder` | `#00000080` | `#818284` | Border color of text inputs. Tuned to ≥3:1 against the input surface (WCAG 1.4.11). Oxide neutral-600 in dark. |
+| `modalBg` | `#FDFDFD` | `#131519` | Background of modal dialogs. Oxide neutral-1300 / neutral-50. |
+| `rowSelected` | `#EAF2EE` | `#1C2621` | Background of a selected row / tree item. |
+| `rowSelectedText` | `#123B2E` | `#DEF5E9` | Foreground color of a selected row. Oxide green-1300 in dark. |
+| `surface` | `#EEEEEE` | `#1F2124` | Default card / panel surface color. Oxide neutral-1100 / neutral-200. |
+| `surfaceHover` | `#EEEEEE` | `#303235` | Hover state for rows and list items. Oxide neutral-1100 / neutral-300. |
+| `surfaceVariant` | `#F7F7F7` | `#1F2124` | Subtle surface for controls and secondary panels. Oxide neutral-1200 / neutral-200. |
+| `switchOff` | `#00000052` | `#131519` | Track color of an off switch. Oxide neutral-50 in dark. |
 | `switchThumb` | `#FFFFFF` | `#E3E3E8` | Knob color of an off switch. |
-| `syncBusy` | `#B45309` | `#F59F00` | Busy / in-progress sync status. |
-| `syncError` | `#C92A2A` | `#E03131` | Failed sync status. |
-| `syncOK` | `#2B8A3E` | `#2F9E44` | Healthy sync status. |
-| `text` | `#1B1B1F` | `#E3E3E8` | Primary text / icon color on surfaces. |
-| `textSecondary` | `#5C5C5C` | `#B8B8B8` | Muted secondary text color. |
+| `syncBusy` | `#9A6C00` | `#FEBB55` | Busy / in-progress sync status. Oxide yellow-600 / yellow-800. |
+| `syncError` | `#97373B` | `#FF6785` | Failed sync status. Oxide red-500 / red-800. |
+| `syncOK` | `#007455` | `#00D892` | Healthy sync status. Oxide green-500 / green-800. |
+| `text` | `#1B1B19` | `#DEDEDE` | Primary text / icon color on surfaces. |
+| `textSecondary` | `#6A6A63` | `#A3A4A5` | Muted secondary text color. Oxide neutral-700. |
 | `thumbnailBorder` | `#00000026` | `#FFFFFF33` | Border around thumbnails and previews. |
 
 ## Typography

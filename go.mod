@@ -4,6 +4,7 @@ go 1.27.0
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0
+	github.com/gogpu/editor v0.0.0-20261216144231-288ea74169f1
 	github.com/gogpu/gg v0.52.11
 	github.com/gogpu/gogpu v0.56.4
 	github.com/gogpu/ui v0.1.58
