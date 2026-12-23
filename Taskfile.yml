@@ -89,11 +89,11 @@ tasks:
   demo:wasm:
     desc: Build the showcase to WebAssembly, serve it, and open http://127.0.0.1:9999.
     deps: [demo:wasm:build]
-    # Chromium exposes WebGPU on Linux only with these flags. Set DEMO_BROWSER
-    # to name another command; flags after `--` reach wasmserve, where a later
-    # -browser wins.
+    # Google Chrome exposes WebGPU on Linux only with these flags. Set
+    # DEMO_BROWSER to name another command; flags after `--` reach wasmserve,
+    # where a later -browser wins.
     cmds:
-      - go run ./cmd/wasmserve -browser '{{.DEMO_BROWSER | default "chromium --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan"}}' {{.CLI_ARGS}}
+      - go run ./cmd/wasmserve -browser '{{.DEMO_BROWSER | default "google-chrome-stable --enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan"}}' {{.CLI_ARGS}}
 
   demo:wasm:build:
     desc: Compile the showcase to cmd/demo/web/demo.wasm with the Go wasm runtime.

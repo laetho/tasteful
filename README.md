@@ -27,10 +27,10 @@ The showcase compiles to WebAssembly and renders through WebGPU:
 task demo:wasm        # build, serve, and open http://127.0.0.1:9999
 ```
 
-The task opens the address in Chromium with the flags that switch WebGPU on
+The task opens the address in Google Chrome with the flags that switch WebGPU on
 there (`--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan`).
-Name another command with `task demo:wasm DEMO_BROWSER="google-chrome-stable"`,
-or forward `-browser` after `--`; a machine without Chromium falls back to the
+Name another command with `task demo:wasm DEMO_BROWSER="chromium"`,
+or forward `-browser` after `--`; a machine without Chrome falls back to the
 default handler. Pass `-open=false` to keep the server windowless.
 
 Use a WebGPU-capable browser (Chrome or Edge 113+ with hardware acceleration).

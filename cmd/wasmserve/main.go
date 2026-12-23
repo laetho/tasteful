@@ -11,7 +11,7 @@
 //	go run ./cmd/wasmserve
 //	go run ./cmd/wasmserve -addr :9000 -dir cmd/demo/web
 //	go run ./cmd/wasmserve -open=false
-//	go run ./cmd/wasmserve -browser "chromium --enable-unsafe-webgpu"
+//	go run ./cmd/wasmserve -browser "google-chrome --enable-unsafe-webgpu"
 package main
 
 import (
@@ -32,7 +32,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:9999", "listen address")
 	dir := flag.String("dir", filepath.Join("cmd", "demo", "web"), "directory holding index.html and demo.wasm")
 	open := flag.Bool("open", true, "open the demo in the default browser")
-	browser := flag.String("browser", "", "browser command to launch instead of the default handler, e.g. 'chromium --enable-unsafe-webgpu'")
+	browser := flag.String("browser", "", "browser command to launch instead of the default handler, e.g. 'google-chrome --enable-unsafe-webgpu'")
 	flag.Parse()
 
 	wasm := filepath.Join(*dir, "demo.wasm")
