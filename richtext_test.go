@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/offscreen"
 	"github.com/gogpu/ui/widget"
 )
@@ -92,6 +93,46 @@ func TestRichTextNilThemeDoesNotPanic(t *testing.T) {
 	rd.Render(r)
 	if isBlankImage(rd.Image()) {
 		t.Error("nil-theme richtext rendered blank")
+	}
+}
+
+func TestRichTextLayoutCache(t *testing.T) {
+	text := strings.Repeat("The quick brown fox jumps over the lazy dog. ", 20)
+	r := RichText([]Run{{Text: text, HasColor: true}}, New(), BodySize, false).(*richText)
+	ctx := widget.NewContext()
+
+	// First layout at 400px computes and caches.
+	size1 := r.Layout(ctx, geometry.Loose(geometry.Sz(400, 100000)))
+	if !r.cacheValid {
+		t.Fatal("first layout did not populate the cache")
+	}
+	lines1 := r.lines
+
+	// Same width again must hit the cache and return the identical size/lines.
+	size2 := r.Layout(ctx, geometry.Loose(geometry.Sz(400, 100000)))
+	if size2 != size1 {
+		t.Errorf("cached size = %v, want %v", size2, size1)
+	}
+	if len(r.lines) != len(lines1) {
+		t.Errorf("cached line count = %d, want %d", len(r.lines), len(lines1))
+	}
+	for i := range lines1 {
+		if lineText(r.lines[i]) != lineText(lines1[i]) {
+			t.Errorf("cached line %d = %q, want %q", i, lineText(r.lines[i]), lineText(lines1[i]))
+		}
+	}
+
+	// A different width must invalidate the cache and recompute.
+	size3 := r.Layout(ctx, geometry.Loose(geometry.Sz(180, 100000)))
+	if size3 == size1 {
+		t.Errorf("narrow layout size %v should differ from wide %v", size3, size1)
+	}
+	if size3.Height <= size1.Height {
+		t.Errorf("narrow height %v should exceed wide height %v (more wrapping)", size3.Height, size1.Height)
+	}
+	// The cache now reflects the narrow width.
+	if !r.cacheValid || r.cacheWidth != 180 {
+		t.Errorf("cache not updated to narrow width: valid=%v width=%v", r.cacheValid, r.cacheWidth)
 	}
 }
 

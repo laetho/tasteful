@@ -2,6 +2,7 @@ package component
 
 import (
 	"image"
+	"strings"
 	"testing"
 
 	"github.com/gogpu/ui/event"
@@ -185,6 +186,83 @@ func TestEditorMultiLineNavigationAndEditing(t *testing.T) {
 	ed.Event(nil, editorKey(event.Key(0), 'x', 0))
 	if got := ed.Value(); got != "one\nxtwo\nthree" {
 		t.Fatalf("after insert = %q, want %q", got, "one\nxtwo\nthree")
+	}
+}
+
+// editorLineText concatenates the text of a highlighted line's runs.
+func editorLineText(runs []tasteful.Run) string {
+	var sb strings.Builder
+	for _, r := range runs {
+		sb.WriteString(r.Text)
+	}
+	return sb.String()
+}
+
+// editorLinesEqual reports whether the editor's cached highlighted lines match a
+// fresh full highlight of the same buffer. The editor pads a trailing empty line
+// for a buffer that ends in a newline, so only the lines the highlighter emits
+// are compared.
+func editorLinesEqual(ed *EditorWidget, theme *tasteful.Theme) bool {
+	code := ed.Value()
+	want := tasteful.CodeHighlighter.Highlight(code, "go", theme).Lines
+	if len(ed.lines) < len(want) {
+		return false
+	}
+	for i := range want {
+		if editorLineText(ed.lines[i]) != editorLineText(want[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// TestEditorIncrementalHighlight verifies that after an edit the editor's cached
+// highlight matches a fresh full highlight, so incremental re-highlighting from
+// the changed line never diverges from re-tokenizing the whole buffer.
+func TestEditorIncrementalHighlight(t *testing.T) {
+	theme := tasteful.New()
+	ed := newTestEditor(t, EditorLanguage("go"))
+	ed.SetFocused(true)
+	ed.SetText("package main\n\n// a comment\n/* multi\nline */\nvar s = `raw\nstring`\nfunc main() {\n\tprintln(\"hi\")\n}\n")
+	if !editorLinesEqual(ed, theme) {
+		t.Fatal("initial highlight differs from full highlight")
+	}
+
+	// Type at the end of the buffer (a plain line, not inside a construct).
+	ed.SetCaretIndex(len(ed.Value()))
+	ed.Event(nil, editorKey(event.Key(0), 'x', 0))
+	if !editorLinesEqual(ed, theme) {
+		t.Fatal("highlight after appending differs from full highlight")
+	}
+
+	// Edit inside a multi-line comment: the editor must fall back to a full
+	// re-highlight, which still matches.
+	ed.SetCaretIndex(len("package main\n\n// a comment\n/* multi\n"))
+	ed.Event(nil, editorKey(event.Key(0), 'y', 0))
+	if !editorLinesEqual(ed, theme) {
+		t.Fatal("highlight after editing inside a comment differs from full highlight")
+	}
+
+	// Edit the line that opens a multi-line comment.
+	ed.SetCaretIndex(len("package main\n\n// a comment\n"))
+	ed.Event(nil, editorKey(event.Key(0), 'z', 0))
+	if !editorLinesEqual(ed, theme) {
+		t.Fatal("highlight after editing the comment opener differs from full highlight")
+	}
+
+	// Undo and redo must also keep the highlight consistent with a full
+	// re-highlight of the resulting buffer.
+	if !ed.Undo() {
+		t.Fatal("undo reported nothing to undo")
+	}
+	if !editorLinesEqual(ed, theme) {
+		t.Fatal("highlight after undo differs from full highlight")
+	}
+	if !ed.Redo() {
+		t.Fatal("redo reported nothing to redo")
+	}
+	if !editorLinesEqual(ed, theme) {
+		t.Fatal("highlight after redo differs from full highlight")
 	}
 }
 

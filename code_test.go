@@ -36,3 +36,27 @@ func TestCodeVariantsBuild(t *testing.T) {
 		t.Fatal("CodeWith header=false returned nil")
 	}
 }
+
+// TestHighlightInConstruct verifies that Highlight reports, per line, whether it
+// begins inside a multi-line comment or string. The editor uses this to decide
+// whether it can re-highlight incrementally from a changed line.
+func TestHighlightInConstruct(t *testing.T) {
+	th := New()
+	code := "package main\n" + // 0: root
+		"// single comment\n" + // 1: root
+		"/* multi\n" + // 2: root (opens)
+		"   line */\n" + // 3: in construct
+		"var x = `raw\n" + // 4: root (opens string)
+		"string`\n" + // 5: in construct
+		"func f() {}\n" // 6: root
+	res := CodeHighlighter.Highlight(code, "go", th)
+	want := []bool{false, false, false, true, false, true, false}
+	if len(res.InConstruct) != len(want) {
+		t.Fatalf("InConstruct len = %d, want %d", len(res.InConstruct), len(want))
+	}
+	for i, w := range want {
+		if res.InConstruct[i] != w {
+			t.Errorf("InConstruct[%d] = %v, want %v", i, res.InConstruct[i], w)
+		}
+	}
+}

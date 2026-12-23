@@ -17,11 +17,24 @@ import (
 // chroma-backed [ChromaHighlighter].
 var CodeHighlighter Highlighter = ChromaHighlighter{}
 
+// HighlightResult is the output of a [Highlighter]: the styled, per-line runs
+// plus, for each line, whether it starts inside a multi-line construct (a
+// comment or string that began on an earlier line). The latter lets an editor
+// re-highlight incrementally from a changed line without starting the lexer in
+// the wrong state.
+type HighlightResult struct {
+	Lines [][]Run
+	// InConstruct[i] is true when line i begins inside a multi-line comment or
+	// string, so a caller must re-highlight from the start of that construct
+	// rather than from line i.
+	InConstruct []bool
+}
+
 // Highlighter produces the styled, per-line code for a source block. The
 // implementation maps language to token colors using the theme; returning nil
 // lines renders the raw code.
 type Highlighter interface {
-	Highlight(code, lang string, theme *Theme) [][]Run
+	Highlight(code, lang string, theme *Theme) HighlightResult
 }
 
 // codeGutterGap is the horizontal gap between the line-number gutter and the
@@ -46,8 +59,8 @@ func CodeWithHeader(v bool) CodeOption {
 type ChromaHighlighter struct{}
 
 // Highlight implements Highlighter.
-func (ChromaHighlighter) Highlight(code, lang string, theme *Theme) [][]Run {
-	fallback := [][]Run{{Run{Text: code, Code: true, Color: theme.Colors.Text, HasColor: true}}}
+func (ChromaHighlighter) Highlight(code, lang string, theme *Theme) HighlightResult {
+	fallback := HighlightResult{Lines: [][]Run{{Run{Text: code, Code: true, Color: theme.Colors.Text, HasColor: true}}}}
 	lexer := lexers.Get(lang)
 	if lexer == nil {
 		lexer = lexers.Fallback
@@ -59,14 +72,26 @@ func (ChromaHighlighter) Highlight(code, lang string, theme *Theme) [][]Run {
 	}
 	var lines [][]Run
 	var cur []Run
+	var inConstruct []bool
+	// construct is true while the line being built starts inside a multi-line
+	// construct (a comment or string that began on an earlier line). It is set
+	// for the continuation lines of a comment/string token whose value spans a
+	// newline, and cleared when a line is not inside such a construct.
+	construct := false
 	for tok := iterator(); tok != chroma.EOF; tok = iterator() {
 		val := tok.Value
 		if strings.Contains(val, "\n") {
+			// A token that spans a newline. For a comment/string token the lines
+			// after the first are inside the construct; for any other token (e.g.
+			// whitespace) the continuation lines are not.
+			constructToken := tok.Type.InCategory(chroma.Comment) || tok.Type.InCategory(chroma.LiteralString)
 			parts := strings.Split(val, "\n")
 			for i, part := range parts {
 				if i > 0 {
 					lines = append(lines, cur)
+					inConstruct = append(inConstruct, construct)
 					cur = nil
+					construct = constructToken
 				}
 				if part != "" {
 					cur = append(cur, Run{Text: part, Code: true, Color: chromaTokenColor(tok.Type, theme.Colors), HasColor: true})
@@ -74,15 +99,18 @@ func (ChromaHighlighter) Highlight(code, lang string, theme *Theme) [][]Run {
 			}
 		} else if val != "" {
 			cur = append(cur, Run{Text: val, Code: true, Color: chromaTokenColor(tok.Type, theme.Colors), HasColor: true})
+			construct = false
 		}
 	}
 	if len(cur) > 0 {
 		lines = append(lines, cur)
+		inConstruct = append(inConstruct, construct)
 	}
 	if len(lines) == 0 {
 		lines = append(lines, nil)
+		inConstruct = append(inConstruct, false)
 	}
-	return lines
+	return HighlightResult{Lines: lines, InConstruct: inConstruct}
 }
 
 // chromaTokenColor maps a chroma token type to a theme color. The palette is
@@ -143,7 +171,7 @@ func CodeWith(code, lang string, theme *Theme, size float32, opts ...CodeOption)
 	if lang == "" {
 		lang = "code"
 	}
-	lines := CodeHighlighter.Highlight(code, lang, theme)
+	lines := CodeHighlighter.Highlight(code, lang, theme).Lines
 
 	// Use the lexer's canonical language name for the header label.
 	label := lang

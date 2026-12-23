@@ -33,6 +33,15 @@ type richText struct {
 	bold  bool // forces every run bold (used for headings)
 	lines [][]Run
 	lineH float32
+
+	// layout cache: the wrapped lines and size for the last maxWidth, so a
+	// repaint that lays out with the same width does not re-wrap and re-measure
+	// the runs. runs/size/bold are immutable after construction, so maxWidth is
+	// the only input that varies between layouts.
+	cacheWidth float32
+	cacheLines [][]Run
+	cacheSize  geometry.Size
+	cacheValid bool
 }
 
 // RichText builds a richtext widget from inline runs. When bold is true, every
@@ -71,12 +80,18 @@ func (r *richText) colors() ColorScheme {
 }
 
 func (r *richText) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
-	r.lines = r.lines[:0]
+	maxW := c.MaxWidth
+	if r.cacheValid && r.cacheWidth == maxW {
+		r.lines = r.cacheLines
+		size := r.cacheSize
+		r.SetBounds(geometry.FromPointSize(r.Position(), size))
+		return size
+	}
 	var width float32
+	var lines [][]Run
 	withMetrics(func(metrics widget.Canvas) {
 		measure := func(s string, bold bool) float32 { return metrics.MeasureText(s, r.size, bold) }
-		lines := r.wrapWords(tokenizeRuns(r.runs), c.MaxWidth, measure)
-		r.lines = lines
+		lines = r.wrapWords(tokenizeRuns(r.runs), maxW, measure)
 		for _, line := range lines {
 			var lw float32
 			for _, run := range line {
@@ -87,7 +102,12 @@ func (r *richText) Layout(_ widget.Context, c geometry.Constraints) geometry.Siz
 			}
 		}
 	})
-	size := c.Constrain(geometry.Sz(width, float32(len(r.lines))*r.lineH))
+	size := c.Constrain(geometry.Sz(width, float32(len(lines))*r.lineH))
+	r.lines = lines
+	r.cacheLines = lines
+	r.cacheWidth = maxW
+	r.cacheSize = size
+	r.cacheValid = true
 	r.SetBounds(geometry.FromPointSize(r.Position(), size))
 	return size
 }

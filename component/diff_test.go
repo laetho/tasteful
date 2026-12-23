@@ -37,6 +37,27 @@ func TestLineDiffNormalisesTrailingNewline(t *testing.T) {
 	}
 }
 
+func TestLineDiffIdenticalAfterNormalisation(t *testing.T) {
+	// CRLF vs LF, and a missing final newline, must compare as identical via the
+	// normalised-line fast path (no LCS table, no diff output).
+	cases := []struct {
+		name   string
+		before string
+		after  string
+	}{
+		{"crlf vs lf", "a\r\nb\r\n", "a\nb\n"},
+		{"crlf no trailing newline", "a\r\nb", "a\nb\n"},
+		{"cr only", "a\rb\r", "a\nb\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := LineDiff(c.before, c.after); got != "" {
+				t.Errorf("LineDiff(%q, %q) = %q, want empty", c.before, c.after, got)
+			}
+		})
+	}
+}
+
 func TestLineDiffHeaderNames(t *testing.T) {
 	got := LineDiff("a\n", "b\n")
 	for _, want := range []string{"diff --git a/before b/after\n", "--- a/before\n", "+++ b/after\n"} {

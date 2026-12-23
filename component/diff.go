@@ -10,12 +10,19 @@ import (
 // diff renders the way an ordinary git diff does).
 const diffContextLines = 3
 
-// diffDPGuard bounds the O(n*m) LCS table used by [LineDiff]. A 16k-rune
-// instruction text is a few hundred lines, well inside the guard; a
-// pathological input (say every byte on its own line) is far larger and falls
-// back to a whole-file replacement diff that is still correct, just not
-// minimal.
+// diffDPGuard bounds the O(n*m) work of the diff. A 16k-rune instruction text
+// is a few hundred lines, well inside the guard; a pathological input (say
+// every byte on its own line) is far larger and falls back to a whole-file
+// replacement diff that is still correct, just not minimal.
 const diffDPGuard = 4_000_000
+
+// diffTraceBudget bounds the total number of ints stored across the Myers
+// trace (one copy of the v array per edit-distance step). Exceeding it falls
+// back to a whole-file replacement diff, which is correct but not minimal. It
+// is the memory counterpart to diffDPGuard: the LCS table it replaced was
+// O(n*m), while the Myers trace is O(D*(n+m)), so the budget is keyed on the
+// trace rather than the line product.
+const diffTraceBudget = 4_000_000
 
 // diffLineOp is one line of a generated diff: a context (' '), deletion ('-')
 // or insertion ('+') line.
@@ -32,8 +39,29 @@ type diffLineOp struct {
 // The output uses the same `diff --git` + `@@` format that [ParseUnifiedDiff]
 // and [DiffView] understand, so it can be fed straight into them.
 func LineDiff(before, after string) string {
+	// Fast path: identical input needs no LCS table at all. This is the common
+	// case for a file that did not change, and it avoids building the O(n*m)
+	// table (and its allocation) that the general path would.
+	if before == after {
+		return ""
+	}
 	a := splitDiffLines(before)
 	b := splitDiffLines(after)
+	// Fast path: identical after line-ending/trailing-newline normalisation
+	// (e.g. CRLF vs LF, or a missing final newline). The line slices are equal,
+	// so there is no change; skip the LCS table entirely.
+	if len(a) == len(b) {
+		identical := true
+		for i := range a {
+			if a[i] != b[i] {
+				identical = false
+				break
+			}
+		}
+		if identical {
+			return ""
+		}
+	}
 	edits := diffLineEdits(a, b)
 
 	changed := false
@@ -72,82 +100,127 @@ func splitDiffLines(s string) []string {
 	return lines
 }
 
-// diffLineEdits returns the edit script transforming a into b, computed as an
-// LCS over lines. Deletions and insertions for a gap are emitted in that order
-// so a replacement reads as "-old +new".
+// diffLineEdits returns the edit script transforming a into b, computed with the
+// Myers O(ND) diff algorithm (D is the edit distance). Deletions and insertions
+// for a gap are emitted in that order so a replacement reads as "-old +new".
+//
+// Unlike the O(n*m) LCS table it replaced, Myers is fast when the two inputs
+// differ by a little (the common case) and uses O(D*(n+m)) memory, bounded here
+// by diffTraceBudget. A pathological input (every line different) falls back to
+// a whole-file replacement diff that is still correct, just not minimal.
 func diffLineEdits(a, b []string) []diffLineOp {
 	if len(a) == 0 && len(b) == 0 {
 		return nil
 	}
 	if int64(len(a))*int64(len(b)) > diffDPGuard {
-		// Pathological size: replace the whole file. Correct, just not minimal.
-		out := make([]diffLineOp, 0, len(a)+len(b))
-		for _, ln := range a {
-			out = append(out, diffLineOp{'-', ln})
-		}
-		for _, ln := range b {
-			out = append(out, diffLineOp{'+', ln})
-		}
-		return out
+		return wholeFileReplacement(a, b)
 	}
+	return myersDiff(a, b)
+}
 
-	n, m := len(a), len(b)
-	lcs := make([][]int, n+1)
-	for i := range lcs {
-		lcs[i] = make([]int, m+1)
-	}
-	for i := 1; i <= n; i++ {
-		for j := 1; j <= m; j++ {
-			if a[i-1] == b[j-1] {
-				lcs[i][j] = lcs[i-1][j-1] + 1
-			} else if lcs[i-1][j] >= lcs[i][j-1] {
-				lcs[i][j] = lcs[i-1][j]
-			} else {
-				lcs[i][j] = lcs[i][j-1]
-			}
-		}
-	}
-
-	// Backtrack the LCS table to collect the matched (common) line pairs.
-	matches := make([][2]int, 0, lcs[n][m])
-	{
-		i, j := n, m
-		for i > 0 && j > 0 {
-			if a[i-1] == b[j-1] {
-				matches = append(matches, [2]int{i - 1, j - 1})
-				i--
-				j--
-			} else if lcs[i-1][j] >= lcs[i][j-1] {
-				i--
-			} else {
-				j--
-			}
-		}
-		for x, y := 0, len(matches)-1; x < y; x, y = x+1, y-1 {
-			matches[x], matches[y] = matches[y], matches[x]
-		}
-	}
-
+// wholeFileReplacement returns an edit script that deletes every line of a and
+// inserts every line of b. It is correct (the result parses and round-trips)
+// but not minimal; it is the fallback for pathological inputs.
+func wholeFileReplacement(a, b []string) []diffLineOp {
 	out := make([]diffLineOp, 0, len(a)+len(b))
-	ai, bi := 0, 0
-	for _, mt := range matches {
-		mi, mj := mt[0], mt[1]
-		for _, ln := range a[ai:mi] {
-			out = append(out, diffLineOp{'-', ln})
-		}
-		for _, ln := range b[bi:mj] {
-			out = append(out, diffLineOp{'+', ln})
-		}
-		out = append(out, diffLineOp{' ', a[mi]})
-		ai, bi = mi+1, mj+1
-	}
-	for _, ln := range a[ai:] {
+	for _, ln := range a {
 		out = append(out, diffLineOp{'-', ln})
 	}
-	for _, ln := range b[bi:] {
+	for _, ln := range b {
 		out = append(out, diffLineOp{'+', ln})
 	}
 	return out
+}
+
+// myersDiff computes a shortest edit script from a to b using the Myers
+// O(ND) algorithm. It returns nil when the inputs are already equal.
+func myersDiff(a, b []string) []diffLineOp {
+	n, m := len(a), len(b)
+	max := n + m
+	if max == 0 {
+		return nil
+	}
+	// v is indexed by diagonal k in [-max, max], offset by max. v[k] is the
+	// furthest x (a-index) reachable on diagonal k with the current edit count.
+	offset := max
+	v := make([]int, 2*max+1)
+	v[offset+1] = 0
+	trace := make([][]int, 0, max+1)
+	// Bound the trace memory: one v copy per edit-distance step.
+	maxD := diffTraceBudget / (2*max + 1)
+	if maxD < 1 {
+		maxD = 1
+	}
+	for d := 0; d <= max; d++ {
+		if d > maxD {
+			return wholeFileReplacement(a, b)
+		}
+		vc := make([]int, len(v))
+		copy(vc, v)
+		trace = append(trace, vc)
+		for k := -d; k <= d; k += 2 {
+			var x int
+			if k == -d || (k != d && v[offset+k-1] < v[offset+k+1]) {
+				x = v[offset+k+1] // down: insertion
+			} else {
+				x = v[offset+k-1] + 1 // right: deletion
+			}
+			y := x - k
+			for x < n && y < m && a[x] == b[y] {
+				x++
+				y++
+			}
+			v[offset+k] = x
+			if x >= n && y >= m {
+				return backtrackMyers(a, b, trace, d, offset)
+			}
+		}
+	}
+	return wholeFileReplacement(a, b)
+}
+
+// backtrackMyers walks the trace recorded by myersDiff from the end back to the
+// start, emitting the edit script in reverse.
+func backtrackMyers(a, b []string, trace [][]int, d, offset int) []diffLineOp {
+	n, m := len(a), len(b)
+	x, y := n, m
+	var ops []diffLineOp
+	for d := d; d > 0; d-- {
+		v := trace[d]
+		k := x - y
+		var prevK int
+		if k == -d || (k != d && v[offset+k-1] < v[offset+k+1]) {
+			prevK = k + 1
+		} else {
+			prevK = k - 1
+		}
+		prevX := v[offset+prevK]
+		prevY := prevX - prevK
+		// Walk the diagonal snake (common lines) back to the edit point.
+		for x > prevX && y > prevY {
+			ops = append(ops, diffLineOp{' ', a[x-1]})
+			x--
+			y--
+		}
+		// Undo the single edit that stepped onto this diagonal.
+		if x == prevX {
+			ops = append(ops, diffLineOp{'+', b[prevY]})
+		} else {
+			ops = append(ops, diffLineOp{'-', a[prevX]})
+		}
+		x, y = prevX, prevY
+	}
+	// d == 0: the remaining common prefix.
+	for x > 0 && y > 0 {
+		ops = append(ops, diffLineOp{' ', a[x-1]})
+		x--
+		y--
+	}
+	// Reverse into forward order.
+	for i, j := 0, len(ops)-1; i < j; i, j = i+1, j-1 {
+		ops[i], ops[j] = ops[j], ops[i]
+	}
+	return ops
 }
 
 // renderDiffHunks writes the @@ hunks of a generated diff to sb.

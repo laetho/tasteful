@@ -55,6 +55,17 @@ tasks:
       - go vet ./...
       - go test ./...
 
+  bench:
+    desc: Run all benchmarks and report allocations.
+    cmds:
+      - go test -run '^$$' -bench . -benchmem ./...
+
+  bench:save:
+    desc: Run all benchmarks and write the baseline to bench/baseline.txt.
+    cmds:
+      - mkdir -p bench
+      - go test -run '^$$' -bench . -benchmem -benchtime 1s ./... | grep -E 'Benchmark|^ok|^FAIL' > bench/baseline.txt
+
   build:
     desc: Build all packages.
     cmds:

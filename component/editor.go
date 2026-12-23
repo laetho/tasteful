@@ -201,6 +201,19 @@ type EditorWidget struct {
 	lines     [][]tasteful.Run
 	gutterW   float32
 
+	// lineInConstruct[i] records whether line i starts inside a multi-line
+	// comment or string, from the last full highlight. It lets highlightLines
+	// re-highlight incrementally from a changed line without starting the lexer
+	// in the wrong state.
+	lineInConstruct []bool
+
+	// dirtyLine is the first line whose highlight is stale after an edit, or -1
+	// when the whole buffer must be re-highlighted (a language/theme change or a
+	// full buffer replacement). syncModel uses it to re-highlight only from that
+	// line onward, reusing the cached lines before it, instead of re-tokenizing
+	// the whole buffer on every keystroke.
+	dirtyLine int
+
 	undo []editorEdit
 	redo []editorEdit
 
@@ -291,20 +304,86 @@ func (e *EditorWidget) syncModel() {
 		th = tasteful.New()
 	}
 	if e.cfg.lang != "" {
-		e.lines = tasteful.CodeHighlighter.Highlight(string(t.Bytes()), e.cfg.lang, th)
+		e.highlightLines(th)
 	} else {
 		e.lines = e.lines[:0]
 		for i := 0; i < e.lineCount; i++ {
 			e.lines = append(e.lines, []tasteful.Run{{Text: string(t.Line(i)), Color: e.cs.Text, HasColor: true}})
 		}
+		e.lineInConstruct = e.lineInConstruct[:0]
+		if cap(e.lineInConstruct) < e.lineCount {
+			e.lineInConstruct = make([]bool, e.lineCount)
+		}
+		e.lineInConstruct = e.lineInConstruct[:e.lineCount]
+		e.dirtyLine = -1
 	}
 	if len(e.lines) < e.lineCount {
 		for len(e.lines) < e.lineCount {
 			e.lines = append(e.lines, nil)
 		}
 	}
+	if len(e.lineInConstruct) < e.lineCount {
+		for len(e.lineInConstruct) < e.lineCount {
+			e.lineInConstruct = append(e.lineInConstruct, false)
+		}
+	}
 	e.gutterW = editorGutterWidth(e.lineCount, e.font())
 	e.clampCaret()
+}
+
+// highlightLines fills e.lines with the syntax-highlighted code. When dirtyLine
+// is >= 0 it re-highlights only from that line onward (reusing the cached lines
+// before it), which keeps a keystroke from re-tokenizing the whole buffer. When
+// dirtyLine is -1, or the change touches a line inside a multi-line construct,
+// it re-highlights the whole buffer.
+func (e *EditorWidget) highlightLines(th *tasteful.Theme) {
+	code := string(e.model.Text().Bytes())
+	start := e.dirtyLine
+	if start < 0 {
+		start = 0
+	}
+	if start > 0 && e.lineStartsInConstruct(start) {
+		// The edit line begins inside a multi-line construct (a comment or
+		// string that began on an earlier line), so re-highlighting from start
+		// would begin the lexer in the wrong state. Fall back to the whole buffer
+		// so the construct stays correct.
+		start = 0
+	}
+	if start == 0 {
+		res := tasteful.CodeHighlighter.Highlight(code, e.cfg.lang, th)
+		e.lines = res.Lines
+		e.lineInConstruct = res.InConstruct
+		e.dirtyLine = -1
+		return
+	}
+	// Re-highlight from start onward using a fresh tokenise on the substring,
+	// which begins in the lexer's root state (correct because line start does not
+	// begin inside a multi-line construct).
+	startByte := e.linePos[start]
+	res := tasteful.CodeHighlighter.Highlight(code[startByte:], e.cfg.lang, th)
+	from := res.Lines
+	fromConstruct := res.InConstruct
+	// Merge: keep the cached lines/construct state before start, take the fresh
+	// values after.
+	if len(e.lines) < start {
+		e.lines = append(e.lines, make([][]tasteful.Run, start-len(e.lines))...)
+	}
+	e.lines = append(e.lines[:start], from...)
+	if len(e.lineInConstruct) < start {
+		e.lineInConstruct = append(e.lineInConstruct, make([]bool, start-len(e.lineInConstruct))...)
+	}
+	e.lineInConstruct = append(e.lineInConstruct[:start], fromConstruct...)
+	e.dirtyLine = -1
+}
+
+// lineStartsInConstruct reports whether line i starts inside a multi-line
+// construct (a comment or string that began on an earlier line), using the state
+// recorded by the last full highlight.
+func (e *EditorWidget) lineStartsInConstruct(i int) bool {
+	if i < 0 || i >= len(e.lineInConstruct) {
+		return false
+	}
+	return e.lineInConstruct[i]
 }
 
 // valueString returns the current buffer text.
@@ -338,6 +417,7 @@ func (e *EditorWidget) replaceAll(s string) {
 	e.cursorCol = e.byteCol(n)
 	e.syncing = false
 	e.publish(e.valueString())
+	e.dirtyLine = 0
 	e.syncModel()
 	e.MarkNeedsLayout()
 	e.SetNeedsRedraw(true)
@@ -355,6 +435,7 @@ func (e *EditorWidget) SetStyle(theme *tasteful.Theme, fontSize float32) {
 	e.theme = theme
 	e.cs = colorsOf(theme)
 	e.fontSize = fontSize
+	e.dirtyLine = -1
 	e.syncModel()
 	e.MarkNeedsLayout()
 	e.SetNeedsRedraw(true)
@@ -367,6 +448,7 @@ func (e *EditorWidget) SetLanguage(lang string) {
 	}
 	e.cfg.lang = lang
 	e.version = ^uint64(0)
+	e.dirtyLine = -1
 	e.syncModel()
 	e.MarkNeedsLayout()
 	e.SetNeedsRedraw(true)
@@ -494,6 +576,7 @@ func (e *EditorWidget) Undo() bool {
 	e.selHead, e.selAnchor = ed.selBefore[1], ed.selBefore[0]
 	e.cursorCol = e.byteCol(e.selHead)
 	e.clampCaret()
+	e.setDirtyLine(inv, cur)
 	e.syncModel()
 	e.MarkNeedsLayout()
 	e.SetNeedsRedraw(true)
@@ -517,6 +600,7 @@ func (e *EditorWidget) Redo() bool {
 	e.selHead, e.selAnchor = ed.selAfter[1], ed.selAfter[0]
 	e.cursorCol = e.byteCol(e.selHead)
 	e.clampCaret()
+	e.setDirtyLine(ed.changes, cur)
 	e.syncModel()
 	e.MarkNeedsLayout()
 	e.SetNeedsRedraw(true)
@@ -754,9 +838,21 @@ func (e *EditorWidget) applyChange(chs *document.ChangeSet, before *document.Tex
 	e.selHead, e.selAnchor = selAfter[0], selAfter[1]
 	e.clampCaret()
 	e.cursorCol = e.byteCol(e.selHead)
+	e.setDirtyLine(chs, before)
 	e.syncModel()
 	e.MarkNeedsLayout()
 	e.SetNeedsRedraw(true)
+}
+
+// setDirtyLine records the first line whose highlight is stale after applying
+// chs against before, so syncModel re-highlights only from there instead of
+// re-tokenizing the whole buffer.
+func (e *EditorWidget) setDirtyLine(chs *document.ChangeSet, before *document.Text) {
+	e.dirtyLine = -1
+	for ch := range chs.Changes(false) {
+		e.dirtyLine = before.PositionOf(ch.FromA, document.EncUTF8).Line
+		return
+	}
 }
 
 func (e *EditorWidget) insertText(ins []byte) {
