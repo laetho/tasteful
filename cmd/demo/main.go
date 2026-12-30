@@ -259,6 +259,7 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 	c := theme.Colors
 	return primitives.Box(
 		primitives.Text("Components").FontSize(22).Bold().Color(c.Text),
+		row(trainCard(theme)),
 		row(
 			card(theme, "Button", component.Button(theme,
 				button.TextOpt("Submit"),
@@ -1132,6 +1133,141 @@ func card(theme *tasteful.Theme, title string, content widget.Widget) *primitive
 	// render those viewport widgets empty. Keep cards plain so the showcase
 	// renders every widget.
 	return box
+}
+
+// trainCard renders a Train-style configuration screen: a page header, a tab
+// bar, and three rounded cards each led by a green circular icon badge, title
+// and subtitle (the signature look of the reference image). It composes the
+// existing Tasteful controls so the whole configuration reads as one surface.
+func trainCard(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	return primitives.Box(
+		component.PageHeader(theme,
+			component.PageHeaderTitle("Train"),
+			component.PageHeaderSubtitle("Configure and launch a training run."),
+		),
+		primitives.Box(component.TabView(theme, []tabview.Tab{
+			{Label: "Configure", Content: primitives.Text("Configure").Color(c.Text)},
+			{Label: "Current Run", Content: primitives.Text("Current Run").Color(c.Text)},
+			{Label: "History", Content: primitives.Text("History").Color(c.Text)},
+		})).Height(120).CrossAlign(primitives.CrossAxisStart),
+		primitives.HBox(
+			primitives.Expanded(modelCard(theme)),
+			primitives.Expanded(datasetCard(theme)),
+			primitives.Expanded(runCard(theme)),
+		).Gap(16).CrossAlign(primitives.CrossAxisStart),
+	).Gap(16).CrossAlign(primitives.CrossAxisStart)
+}
+
+// modelCard is the Model configuration card: model, method, token and target.
+func modelCard(theme *tasteful.Theme) widget.Widget {
+	return component.Card(theme,
+		component.CardHeader(component.CardHeading(theme, "sparkle", "Model", "Pick a base model and method",
+			component.CardHeadingIconSet(phosphor.Set))),
+		component.CardBody(
+			component.Field(theme,
+				component.FieldLabel("Model"),
+				component.FieldControl(component.Select(theme,
+					component.SelectPlaceholder("Choose a model"),
+					component.SelectSelected("drama-auto"),
+				)),
+			),
+			component.Field(theme,
+				component.FieldLabel("Method"),
+				component.FieldControl(component.Select(theme,
+					component.SelectPlaceholder("Choose a method"),
+					component.SelectSelected("sft"),
+				)),
+			),
+			component.Field(theme,
+				component.FieldLabel("HF token"),
+				component.FieldControl(component.TextField(theme,
+					textfield.Placeholder("hf_…"),
+				)),
+			),
+			component.Field(theme,
+				component.FieldLabel("Train as"),
+				component.FieldControl(component.Select(theme,
+					component.SelectPlaceholder("Train as"),
+					component.SelectSelected("base"),
+				)),
+			),
+		),
+	)
+}
+
+// datasetCard is the Dataset configuration card: an upload dropzone and a set
+// of data options.
+func datasetCard(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	return component.Card(theme,
+		component.CardHeader(component.CardHeading(theme, "database", "Dataset", "Select or upload training data",
+			component.CardHeadingIconSet(phosphor.Set))),
+		component.CardBody(
+			primitives.Box(
+				component.IconFrom(theme, phosphor.Set, "upload-simple", icon.Size(component.IconSizeLG)),
+				primitives.Text("Drop files here or browse").FontSize(12).Color(c.TextSecondary),
+			).Padding(16).Gap(8).
+				Background(c.SurfaceVariant).
+				Rounded(theme.Radii().M).
+				BorderStyle(1, c.InputBorder).
+				CrossAlign(primitives.CrossAxisCenter),
+			component.Checkbox(theme, checkbox.LabelOpt("Include validation split"), checkbox.Checked(true)),
+			component.Checkbox(theme, checkbox.LabelOpt("Shuffle on load")),
+			component.Checkbox(theme, checkbox.LabelOpt("Cache dataset")),
+		),
+	)
+}
+
+// runCard is the Run configuration card: mode, project, steps, context and rate.
+func runCard(theme *tasteful.Theme) widget.Widget {
+	c := theme.Colors
+	return component.Card(theme,
+		component.CardHeader(component.CardHeading(theme, "sliders", "Run", "Tune the training run",
+			component.CardHeadingIconSet(phosphor.Set))),
+		component.CardBody(
+			component.Segmented(theme,
+				component.SegmentedItems("Simple", "Advanced"),
+				component.SegmentedSelected(0),
+			),
+			component.Field(theme,
+				component.FieldLabel("Project Name"),
+				component.FieldControl(component.TextField(theme,
+					textfield.Placeholder("my-project"),
+				)),
+			),
+			primitives.HBox(
+				primitives.Expanded(component.Field(theme,
+					component.FieldLabel("Max Steps"),
+					component.FieldControl(component.Slider(theme,
+						slider.Value(60),
+						slider.Max(100),
+					)),
+				)),
+				primitives.Box(
+					primitives.Text("Use Epochs").FontSize(13).Color(c.Text),
+					component.Switch(theme, component.SwitchOn(true)),
+				).Gap(6).CrossAlign(primitives.CrossAxisCenter),
+			).Gap(12).CrossAlign(primitives.CrossAxisCenter),
+			component.Field(theme,
+				component.FieldLabel("Context"),
+				component.FieldControl(component.Select(theme,
+					component.SelectPlaceholder("Context"),
+					component.SelectSelected("2048"),
+				)),
+			),
+			component.Field(theme,
+				component.FieldLabel("Learning Rate"),
+				component.FieldControl(component.TextField(theme,
+					textfield.Placeholder("2e-5"),
+				)),
+			),
+			component.Collapsible(theme,
+				collapsible.Title("Advanced"),
+				collapsible.Content(primitives.Text("Advanced options.").FontSize(12).Color(c.TextSecondary)),
+			),
+		),
+	)
 }
 
 // staticDialog renders the open dialog state. The gogpu/ui dialog draws its

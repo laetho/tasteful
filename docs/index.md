@@ -14,6 +14,7 @@ Start with the [getting-started guide](getting-started.md).
 | [breadcrumbs](components/breadcrumbs.md) | `component.Breadcrumbs (composition)` | `core/breadcrumbs` |
 | [button](components/button.md) | `tasteful.ButtonPainter` | `core/button` |
 | [card](components/card.md) | `component.Card (composition)` | `core/card` |
+| [cardheading](components/cardheading.md) | `component.CardHeading (composition)` | `core/cardheading` |
 | [checkbox](components/checkbox.md) | `tasteful.CheckboxPainter` | `core/checkbox` |
 | [chip](components/chip.md) | `tasteful.ChipPainter` | `core/chip` |
 | [chipgroup](components/chipgroup.md) | `component.ChipGroup (composition)` | `core/chipgroup` |

@@ -96,6 +96,7 @@ implementation; every other `gogpu/ui` core widget is ported as
 | Icon | `component.Icon(theme, name, opts...)` | gogpu/ui `icon` package (vector) |
 | Divider | `component.Divider(theme, opts...)` | composition (`primitives`) |
 | Card | `component.Card(theme, opts...)` | composition (`primitives`) |
+| CardHeading | `component.CardHeading(theme, icon, title, subtitle, opts...)` | composition (circular accent badge + title + subtitle) |
 | Alert | `component.Alert(theme, opts...)` | composition (`primitives`) |
 | Tag | `component.Tag(theme, label, opts...)` | composition (`primitives`) |
 | Skeleton | `component.Skeleton(theme, opts...)` | composition (`primitives`) |

@@ -176,6 +176,34 @@ Components: {
 			}
 		}
 	}
+	cardheading: #Component & {
+		name:    "cardheading"
+		tag:     "cardheading"
+		painter: "component.CardHeading (composition)"
+		package: "github.com/laetho/tasteful/component"
+		props: {
+			icon: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Icon name resolved from the icon set, drawn in a circular accent badge."
+			}
+			title: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Bold heading shown beside the badge."
+			}
+			subtitle: #Prop & {
+				type:        "string"
+				optional:    true
+				description: "Muted secondary line that wraps below the title."
+			}
+			iconSet: #Prop & {
+				type:        "any"
+				optional:    true
+				description: "Icon set the heading resolves its icon from; defaults to the gogpu/ui built-in set."
+			}
+		}
+	}
 	checkbox: #Component & {
 		name:    "checkbox"
 		tag:     "checkbox"
