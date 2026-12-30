@@ -1151,11 +1151,11 @@ func trainCard(theme *tasteful.Theme) widget.Widget {
 			{Label: "Current Run", Content: primitives.Text("Current Run").Color(c.Text)},
 			{Label: "History", Content: primitives.Text("History").Color(c.Text)},
 		})).Height(120).CrossAlign(primitives.CrossAxisStart),
-		primitives.HBox(
-			primitives.Expanded(modelCard(theme)),
-			primitives.Expanded(datasetCard(theme)),
-			primitives.Expanded(runCard(theme)),
-		).Gap(16).CrossAlign(primitives.CrossAxisStart),
+		newResponsiveRow(200, 16,
+			modelCard(theme),
+			datasetCard(theme),
+			runCard(theme),
+		),
 	).Gap(16).CrossAlign(primitives.CrossAxisStart)
 }
 
