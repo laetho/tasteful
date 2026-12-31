@@ -347,10 +347,6 @@ func (s *segmentedWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	if s.IsFocused() && !s.cfg.disabled {
 		canvas.StrokeRoundRect(b.Expand(segmentedFocusRing), cs.Accent.WithAlpha(0.7), trackRadius+segmentedFocusRing, segmentedFocusRing)
 	}
-
-	if !inStampPass(ctx) {
-		s.SetNeedsRedraw(true)
-	}
 }
 
 // pillGeometry interpolates the pill between the from/to segments.
@@ -500,6 +496,7 @@ func (s *segmentedWidget) selectIndex(ctx widget.Context, i int) {
 
 // schedule asks for another frame while the pill is moving.
 func (s *segmentedWidget) schedule(ctx widget.Context) {
+	s.SetNeedsRedraw(true)
 	if sched, ok := ctx.(widget.AnimationScheduler); ok {
 		sched.ScheduleAnimationFrame()
 	} else {

@@ -4,6 +4,7 @@ import (
 	"github.com/gogpu/ui/a11y"
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
+	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
 )
 
@@ -27,8 +28,9 @@ type equalRow struct {
 // rowChild keeps a child next to its laid-out rect so Draw can use the rect
 // from the last Layout without touching the child's own bounds.
 type rowChild struct {
-	w widget.Widget
-	r geometry.Rect
+	w         widget.Widget
+	r         geometry.Rect
+	hasLayers bool
 }
 
 // newEqualRow builds an equal-height row from the given children.
@@ -68,10 +70,8 @@ func (r *equalRow) Layout(ctx widget.Context, c geometry.Constraints) geometry.S
 	}
 
 	var maxH float32
-	heights := make([]float32, n)
-	for i, child := range r.children {
+	for _, child := range r.children {
 		size := widget.LayoutChild(child, ctx, geometry.Loose(geometry.Sz(childW, geometry.Infinity)))
-		heights[i] = size.Height
 		if size.Height > maxH {
 			maxH = size.Height
 		}
@@ -86,11 +86,60 @@ func (r *equalRow) Layout(ctx widget.Context, c geometry.Constraints) geometry.S
 		if setter, ok := child.(interface{ SetBounds(geometry.Rect) }); ok {
 			setter.SetBounds(rr)
 		}
-		r.placed = append(r.placed, rowChild{w: child, r: rr})
+		r.placed = append(r.placed, rowChild{w: child, r: rr, hasLayers: hasLayers(child)})
 		x += childW + r.gap
 	}
 
 	return c.Constrain(geometry.Sz(width, maxH))
+}
+
+// Compute this at layout, after virtualized lists have built their cells.
+func hasLayers(w widget.Widget) bool {
+	if b, ok := w.(interface{ IsRepaintBoundary() bool }); ok && b.IsRepaintBoundary() {
+		return true
+	}
+	for _, child := range w.Children() {
+		if hasLayers(child) {
+			return true
+		}
+	}
+	return false
+}
+
+// The scroll view clips pixels but still visits every row. Skip offscreen
+// cards, allowing for borders and focus rings. During desktop recording,
+// nested compositor layers still need fresh origins and viewport clips.
+func (pc rowChild) draw(ctx widget.Context, canvas widget.Canvas) {
+	if card, ok := pc.w.(*primitives.BoxWidget); ok && pc.hasLayers && card.IsRepaintBoundary() && card.IsScreenOriginValid() && !card.IsSceneDirty() {
+		origin := canvas.ScreenOriginBase().Add(canvas.TransformOffset()).Add(pc.r.Min)
+		if delta := origin.Sub(card.ScreenOrigin()); delta != (geometry.Point{}) {
+			shiftHitTargets(card, delta)
+		}
+	}
+	widget.StampScreenOrigin(pc.w, canvas)
+	if !pc.r.Translate(canvas.TransformOffset()).Expand(8).Intersects(canvas.ClipBounds()) {
+		recorder, ok := canvas.(widget.BoundaryRecorder)
+		if !pc.hasLayers || !ok || !recorder.IsBoundaryRecording() {
+			return
+		}
+	}
+	widget.DrawChild(pc.w, ctx, canvas)
+}
+
+// A cached card skips its Draw pass, including the usual screen-origin
+// stamps. Translate only previously drawn descendants, preserving any
+// offsets applied by individual controls. Dirty panels stamp during paint.
+func shiftHitTargets(parent widget.Widget, delta geometry.Point) {
+	for _, child := range parent.Children() {
+		if target, ok := child.(interface {
+			IsScreenOriginValid() bool
+			ScreenOrigin() geometry.Point
+			SetScreenOrigin(geometry.Point)
+		}); ok && target.IsScreenOriginValid() {
+			target.SetScreenOrigin(target.ScreenOrigin().Add(delta))
+		}
+		shiftHitTargets(child, delta)
+	}
 }
 
 // Draw paints the children in the row's local space.
@@ -101,8 +150,7 @@ func (r *equalRow) Draw(ctx widget.Context, canvas widget.Canvas) {
 	b := r.Bounds()
 	canvas.PushTransform(b.Min)
 	for _, pc := range r.placed {
-		widget.StampScreenOrigin(pc.w, canvas)
-		widget.DrawChild(pc.w, ctx, canvas)
+		pc.draw(ctx, canvas)
 	}
 	canvas.PopTransform()
 }
@@ -213,10 +261,15 @@ func (r *responsiveRow) Layout(ctx widget.Context, c geometry.Constraints) geome
 		size := widget.LayoutChild(child, ctx, geometry.Loose(geometry.Sz(colW, geometry.Infinity)))
 		x := float32(col) * (colW + r.gap)
 		rr := geometry.NewRect(x, y, colW, size.Height)
+		// A relayout can move controls within a panel even if its outer
+		// dimensions are unchanged. Re-record it rather than translating.
+		if panel, ok := child.(*primitives.BoxWidget); ok && panel.IsRepaintBoundary() {
+			panel.InvalidateScene()
+		}
 		if setter, ok := child.(interface{ SetBounds(geometry.Rect) }); ok {
 			setter.SetBounds(rr)
 		}
-		r.placed = append(r.placed, rowChild{w: child, r: rr})
+		r.placed = append(r.placed, rowChild{w: child, r: rr, hasLayers: hasLayers(child)})
 		if size.Height > rowH {
 			rowH = size.Height
 		}
@@ -235,8 +288,7 @@ func (r *responsiveRow) Draw(ctx widget.Context, canvas widget.Canvas) {
 	b := r.Bounds()
 	canvas.PushTransform(b.Min)
 	for _, pc := range r.placed {
-		widget.StampScreenOrigin(pc.w, canvas)
-		widget.DrawChild(pc.w, ctx, canvas)
+		pc.draw(ctx, canvas)
 	}
 	canvas.PopTransform()
 }

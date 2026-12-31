@@ -3,16 +3,157 @@
 package main
 
 import (
+	"bytes"
 	"image"
 	"testing"
 
 	"github.com/gogpu/gg"
+	"github.com/gogpu/ui/app"
+	"github.com/gogpu/ui/core/popover"
+	"github.com/gogpu/ui/core/scrollview"
+	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/primitives"
+	"github.com/gogpu/ui/render"
 	"github.com/gogpu/ui/widget"
 
 	"github.com/laetho/tasteful"
+	"github.com/laetho/tasteful/component"
 )
+
+func TestDesktopTooltipHover(t *testing.T) {
+	trigger := primitives.Text("Hover target")
+	tip := component.Tooltip(nil, popover.TriggerWidget(trigger), popover.TooltipText("Hint"), popover.Delay(0))
+	root := primitives.Box(primitives.HBox(tip)).Padding(32)
+	a := app.New(app.WithWindowProvider(&sliderTestWindow{400, 200}))
+	a.SetRoot(root)
+	win := a.Window()
+	defer win.Close()
+	a.Frame()
+	app.PaintBoundaryLayersWithContext(root, nil, win.Context())
+	win.ClearAfterPaint()
+	move := func(p geometry.Point) {
+		a.HandleEvent(event.NewMouseEvent(event.MouseMove, event.ButtonNone, 0, p, p, event.ModNone))
+		a.Frame()
+	}
+	move(trigger.ScreenBounds().Center())
+	if win.OverlayCount() != 1 {
+		t.Fatal("hover over the trigger did not open the tooltip")
+	}
+	move(geometry.Pt(1, 1))
+	if win.HasOverlays() {
+		t.Fatal("tooltip stayed open after pointer left the trigger")
+	}
+}
+
+func TestDesktopPanelReuseAndHitTargets(t *testing.T) {
+	theme := tasteful.NewDark()
+	a := app.New(app.WithWindowProvider(&sliderTestWindow{canvasW, canvasH}), app.WithTheme(theme.AsTheme()))
+	win := a.Window()
+	defer win.Close()
+	setDemoRoot(a, theme, nil, true)
+	paint := func() {
+		a.Frame()
+		app.PaintBoundaryLayersWithContext(win.Root(), nil, win.Context())
+		win.ClearAfterPaint()
+	}
+	paint()
+	view := win.Root().Children()[1].Children()[0].(*scrollview.Widget)
+	var panels *responsiveRow
+	var field *component.SelectWidget
+	var find func(widget.Widget)
+	find = func(w widget.Widget) {
+		if row, ok := w.(*responsiveRow); ok {
+			panels = row
+		}
+		if s, ok := w.(*component.SelectWidget); ok && field == nil {
+			field = s
+		}
+		for _, child := range w.Children() {
+			find(child)
+		}
+	}
+	find(view)
+	if panels == nil || field == nil || !field.IsScreenOriginValid() {
+		t.Fatal("expected visible model selector")
+	}
+	panel := panels.children[0].(*primitives.BoxWidget)
+	version := panel.SceneCacheVersion()
+	before := field.ScreenOrigin()
+	p := geometry.Pt(sidebarWidth+10, canvasH/2)
+	a.HandleEvent(event.NewWheelEvent(geometry.Pt(0, 1), p, p, event.ModNone))
+	paint()
+	_, y := view.ScrollOffset()
+	if y <= 0 || field.ScreenOrigin() != before.Sub(geometry.Pt(0, y)) {
+		t.Fatalf("selector origin %v -> %v after scrolling %v", before, field.ScreenOrigin(), y)
+	}
+	if version == 0 || panel.SceneCacheVersion() != version {
+		t.Fatal("scroll did not reuse the panel scene")
+	}
+	p = field.ScreenBounds().Center()
+	a.HandleEvent(event.NewMouseEvent(event.MouseMove, event.ButtonNone, 0, p, p, event.ModNone))
+	paint()
+	if panel.SceneCacheVersion() == version {
+		t.Fatal("hover did not repaint the cached panel")
+	}
+}
+
+func TestDemoScrollAndIdle(t *testing.T) {
+	gg.CloseAccelerator()
+	for _, desktop := range []bool{false, true} {
+		theme := tasteful.NewDark()
+		a := app.New(app.WithWindowProvider(&sliderTestWindow{canvasW, canvasH}), app.WithTheme(theme.AsTheme()))
+		win := a.Window()
+		defer win.Close()
+		if !desktop {
+			win.SetRenderMode(app.RenderModeFrameworkManaged)
+		}
+		setDemoRoot(a, theme, nil, desktop)
+		dc := gg.NewContext(canvasW, canvasH)
+		draw := func() {
+			a.Frame()
+			if desktop {
+				app.PaintBoundaryLayersWithContext(win.Root(), nil, win.Context())
+				win.ClearAfterPaint()
+			} else if !win.DrawTo(render.NewCanvas(dc, canvasW, canvasH)) {
+				t.Fatal("skipped dirty frame")
+			}
+		}
+		draw()
+		win.ClearAnimationFrame()
+		a.Frame()
+		if win.NeedsAnimationFrame() {
+			t.Fatalf("desktop=%v: offscreen animations kept the window awake", desktop)
+		}
+		if !desktop && win.DrawTo(render.NewCanvas(dc, canvasW, canvasH)) {
+			t.Fatal("idle CPU canvas repainted")
+		}
+		p := geometry.Pt(sidebarWidth+10, canvasH/2)
+		scroll := func(delta float32) {
+			a.HandleEvent(event.NewWheelEvent(geometry.Pt(0, delta), p, p, event.ModNone))
+			draw()
+		}
+		view := win.Root().Children()[1].Children()[0].(interface{ ScrollOffset() (float32, float32) })
+		var before []byte
+		if !desktop {
+			before = bytes.Clone(dc.Image().(*image.RGBA).Pix)
+		}
+		scroll(1)
+		if _, y := view.ScrollOffset(); y <= 0 {
+			t.Fatal("wheel did not move the viewport")
+		}
+		if !desktop && bytes.Equal(before, dc.Image().(*image.RGBA).Pix) {
+			t.Fatal("scroll did not change the CPU canvas")
+		}
+		scroll(-1)
+		if _, y := view.ScrollOffset(); y != 0 {
+			t.Fatal("viewport did not return to the top")
+		}
+		if !desktop && !bytes.Equal(before, dc.Image().(*image.RGBA).Pix) {
+			t.Fatal("scrolling back left stale pixels on the CPU canvas")
+		}
+	}
+}
 
 // TestRenderContentNotBlankAndFitsWidth verifies the showcase grid renders
 // offscreen for both themes, is not blank, and that no widget's laid-out bounds
@@ -49,7 +190,7 @@ func TestRenderContentNotBlankAndFitsWidth(t *testing.T) {
 			}
 
 			// Lay the narrow column out and walk the tree asserting bounds.
-			col := primitives.Box(content(tc.theme)).Width(narrowContentWidth)
+			col := primitives.Box(content(tc.theme, false)).Width(narrowContentWidth)
 			ctx := widget.NewContext()
 			col.Layout(ctx, geometry.Loose(geometry.Sz(narrowContentWidth, 9000)))
 

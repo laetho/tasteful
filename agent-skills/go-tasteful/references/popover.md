@@ -11,7 +11,7 @@ A floating surface anchored to a trigger widget.
 | Prop | Type | Optional | Description |
 | --- | --- | --- | --- |
 | `content` | `any` | yes | Popover body. |
-| `trigger` | `any` | yes | Widget that opens the popover. |
+| `trigger` | `any` | yes | Widget that opens the popover. The overlay anchors to the trigger's on-screen bounds, including scroll offsets. |
 
 ## Usage
 

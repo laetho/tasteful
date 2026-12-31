@@ -161,10 +161,6 @@ func (s *switchWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 		))
 		s.label.Color(color).Draw(ctx, canvas)
 	}
-
-	if !inStampPass(ctx) {
-		s.SetNeedsRedraw(true)
-	}
 }
 
 // advance steps the knob towards its target and keeps frames coming while it
@@ -252,6 +248,7 @@ func (s *switchWidget) toggle(ctx widget.Context) {
 
 // schedule asks for another frame so the knob keeps sliding.
 func (s *switchWidget) schedule(ctx widget.Context) {
+	s.SetNeedsRedraw(true)
 	if sched, ok := ctx.(widget.AnimationScheduler); ok {
 		sched.ScheduleAnimationFrame()
 	} else {

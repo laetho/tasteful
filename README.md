@@ -42,11 +42,15 @@ canvas is reported after ten seconds.
 `task demo:wasm:clean` removes it again; both artefacts are gitignored, so
 `index.html` stays the only file to maintain.
 
-The browser build rasterises on the CPU: the `gg` accelerator has no WebAssembly
-build, so the GPU presents a texture the CPU already painted. A full repaint of
-the showcase costs tens of milliseconds there, against well under one on the
-desktop. That improves when the accelerator gains a browser backend; the host
-is already shaped to use it.
+The task build draws directly to the WebGPU surface when available. Open
+`http://127.0.0.1:9999/?renderer=cpu` to compare CPU rasterisation with
+WebGPU presentation. Both paths require WebGPU. The browser console logs
+which renderer started.
+
+`cmd/demo/build-wasm.sh` builds against a temporary copy of `gg` v0.52.14
+with corrected WGSL uniform padding and the optional Vello compute path
+disabled. The desktop dependency and Go module cache stay unchanged.
+A plain `GOOS=js GOARCH=wasm go build` without the task uses CPU rasterisation.
 
 ## Getting started
 

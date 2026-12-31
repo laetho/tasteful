@@ -10,27 +10,25 @@ import (
 	"github.com/gogpu/gg/integration/ggcanvas"
 	"github.com/gogpu/gogpu"
 	"github.com/gogpu/ui/app"
+	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/render"
+	"github.com/gogpu/ui/widget"
 )
 
 // runHost drives the showcase in the browser.
 //
-// The desktop host (ui/desktop) renders every repaint boundary into its own
-// GPU texture through the gg accelerator. The accelerator is the one piece of
-// the stack that has no browser build, so desktop's per-boundary path falls
-// back to the CPU and presents empty textures: the page loads, the WebGPU
-// adapter is selected, and the canvas stays blank.
-//
-// This host draws the whole widget tree into a single ggcanvas instead and
-// lets it take the universal CPU path (rasterize, upload the pixmap, present a
-// textured quad), which the browser backend supports. The window runs in
-// framework-managed mode so the pixmap keeps its pixels between frames and
-// only the regions that changed are repainted and uploaded.
+// Direct rendering needs a complete scene for each new WebGPU surface.
+// CPU fallback instead retains the pixmap and uploads only damaged regions.
 func runHost(gogpuApp *gogpu.App, uiApp *app.App) error {
+	params := js.Global().Get("URLSearchParams").New(js.Global().Get("location").Get("search"))
+	if params.Call("get", "renderer").String() == "cpu" {
+		gg.CloseAccelerator()
+	}
 	uiApp.Window().SetRenderMode(app.RenderModeFrameworkManaged)
 
 	var canvas *ggcanvas.Canvas
 	var painted bool
+	var overlayCount int
 
 	gogpuApp.OnDraw(func(dc *gogpu.Context) {
 		w, h := dc.Width(), dc.Height()
@@ -51,6 +49,13 @@ func runHost(gogpuApp *gogpu.App, uiApp *app.App) error {
 				return
 			}
 			canvas = c
+			if gg.AcceleratorCanRenderDirect() {
+				win.SetRenderMode(app.RenderModeHostManaged)
+				log.Print("demo: direct WebGPU rendering")
+			} else {
+				gg.CloseAccelerator()
+				log.Print("demo: CPU rasterization, WebGPU presentation")
+			}
 			// Wire GPU texture creation for GPUView widgets, as desktop does.
 			cc := canvas.Context()
 			win.Context().SetOnCreateGPUTexture(func(width, height int) (any, func()) {
@@ -76,28 +81,49 @@ func runHost(gogpuApp *gogpu.App, uiApp *app.App) error {
 		// Layout, animation ticks, and event delivery for this frame.
 		uiApp.Frame()
 
-		// Draw into the canvas context directly so gg's damage tracking can
-		// answer "did anything change?". uiApp.Frame delivers the input events
-		// and clears the window's invalidation state in the same call, so the
-		// window has nothing left to report by the time the draw starts;
-		// ggcanvas.Draw would instead mark the whole canvas dirty every frame.
+		// Host-managed DrawTo always paints. Skip idle callbacks before
+		// queuing any GPU work, but keep animation and overlay frames.
+		direct := win.RenderMode() == app.RenderModeHostManaged
+		if direct {
+			if painted && !win.NeedsRedraw() && !win.NeedsAnimationFrame() &&
+				overlayCount == win.OverlayCount() && !win.HasDirtyOverlays() &&
+				!widget.NeedsRedrawInTree(win.Root()) {
+				return
+			}
+			overlayCount = win.OverlayCount()
+			win.ClearAnimationFrame()
+		}
+
 		cc := canvas.Context()
 		cc.Push()
 		cc.Identity()
 		cc.ClearPath()
 		cc.ResetFrameDamage()
-		drawn := win.DrawTo(render.NewCanvas(cc, cw, ch))
+		target := render.NewCanvas(cc, cw, ch)
+		if direct {
+			// Clear only updates the CPU pixmap. Queue the background as a
+			// GPU draw instead, including on frames with just a hover change.
+			target.DrawRect(geometry.NewRect(0, 0, float32(cw), float32(ch)), win.ThemeBackground())
+		}
+		drawn := win.DrawTo(target)
 		cc.Pop()
 		if !drawn {
 			return
 		}
 
-		if damage := cc.FrameDamageUnion(); !damage.Empty() {
+		if direct {
+			win.ClearOverlayRedraw()
+			canvas.MarkDirty()
+		} else if damage := cc.FrameDamageUnion(); !damage.Empty() {
 			canvas.MarkDirtyRegion(damage)
 		} else {
 			canvas.MarkDirty()
 		}
 
+		if err := canvas.Render(dc.RenderTarget()); err != nil {
+			log.Printf("demo: canvas.Render: %v", err)
+			return
+		}
 		if !painted {
 			painted = true
 			// index.html watches for this so a canvas that never receives a
@@ -105,10 +131,6 @@ func runHost(gogpuApp *gogpu.App, uiApp *app.App) error {
 			if hook := js.Global().Get("__tastefulPainted"); hook.Type() == js.TypeFunction {
 				hook.Invoke()
 			}
-		}
-
-		if err := canvas.Render(dc.RenderTarget()); err != nil {
-			log.Printf("demo: canvas.Render: %v", err)
 		}
 	})
 

@@ -110,12 +110,45 @@ func (s *spinnerWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 func (s *spinnerWidget) TickAnimation(ctx widget.Context) {
 	// With reduced motion the spinner renders a single static frame; do not
 	// keep the animation pumper alive or re-dirty the boundary.
-	if reducedMotion(s.theme) {
+	if reducedMotion(s.theme) || !s.IsVisible() || s.outsideViewport() {
 		return
 	}
 	s.SetNeedsRedraw(true)
 	s.InvalidateScene()
 	s.schedule(ctx)
+}
+
+// Animation ticks run before layout, even for widgets the compositor culled.
+// Use live scroll offsets, not the last painted screen origin, so scrolling
+// back into view resumes the animation. Unknown geometry errs toward ticking.
+func (s *spinnerWidget) outsideViewport() bool {
+	b := s.Bounds()
+	if b.IsEmpty() {
+		return false
+	}
+	for parent := s.Parent(); parent != nil; {
+		p, ok := parent.(interface {
+			Bounds() geometry.Rect
+			Parent() widget.Widget
+		})
+		if !ok {
+			break
+		}
+		if v, ok := parent.(interface {
+			ScrollOffset() (float32, float32)
+			ViewportSize() geometry.Size
+		}); ok {
+			x, y := v.ScrollOffset()
+			b = b.TranslateXY(-x, -y)
+			view := geometry.FromPointSize(geometry.Point{}, v.ViewportSize())
+			if !view.IsEmpty() && !view.Intersects(b) {
+				return true
+			}
+		}
+		b = b.Translate(p.Bounds().Min)
+		parent = p.Parent()
+	}
+	return false
 }
 
 func (s *spinnerWidget) schedule(ctx widget.Context) {

@@ -10,7 +10,7 @@ A short label that appears when a trigger is hovered.
 
 | Prop | Type | Optional | Description |
 | --- | --- | --- | --- |
-| `placement` | `enum` (Top, Right, Bottom, Left) | yes | Preferred side of the trigger. |
+| `placement` | `enum` (Top, Right, Bottom, Left) | yes | Preferred side of the trigger, measured from its on-screen bounds after the hover delay. |
 | `text` | `string` | yes | Tooltip text. |
 
 ## Usage

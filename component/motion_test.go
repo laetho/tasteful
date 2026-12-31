@@ -26,6 +26,48 @@ func reducedTheme() *tasteful.Theme {
 	return rm
 }
 
+func TestMotionControlsStopRepainting(t *testing.T) {
+	ctx := widget.NewContext()
+	canvas := newTestCanvas()
+	sw := Switch(nil).(*switchWidget)
+	seg := Segmented(nil, SegmentedItems("A", "B")).(*segmentedWidget)
+	type control interface {
+		widget.Widget
+		SetBounds(geometry.Rect)
+		ClearRedraw()
+		NeedsRedraw() bool
+	}
+	for _, tc := range []struct {
+		w      control
+		change func()
+	}{
+		{sw, func() { sw.toggle(ctx) }},
+		{seg, func() { seg.selectIndex(ctx, 1) }},
+	} {
+		w := tc.w
+		w.SetBounds(geometry.FromPointSize(geometry.Point{}, w.Layout(ctx, geometry.Loose(geometry.Sz(128, 64)))))
+		w.ClearRedraw()
+		w.Draw(ctx, canvas)
+		if w.NeedsRedraw() {
+			t.Fatalf("%T dirtied itself while idle", w)
+		}
+		tc.change()
+		if !w.NeedsRedraw() {
+			t.Fatalf("%T did not request its first frame", w)
+		}
+		for i := 0; i < 60 && w.NeedsRedraw(); i++ {
+			w.ClearRedraw()
+			w.Draw(ctx, canvas)
+		}
+		if w.NeedsRedraw() {
+			t.Fatalf("%T never settled", w)
+		}
+	}
+	if sw.pos != 1 || seg.anim != 1 {
+		t.Fatalf("animation stopped early: switch=%v segmented=%v", sw.pos, seg.anim)
+	}
+}
+
 func TestColorFadeSnapsOnFirstResolve(t *testing.T) {
 	var f colorFade
 	ctx := widget.NewContext()

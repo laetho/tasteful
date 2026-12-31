@@ -17,9 +17,39 @@ Or directly:
 go test -run '^$' -bench . -benchmem ./...
 ```
 
-The benchmarks live in `bench_test.go` (root package) and
-`component/bench_test.go`. They are excluded from normal `go test ./...` runs
-because `-run '^$'` matches no tests.
+The benchmarks live in `bench_test.go` (root package),
+`component/bench_test.go` and `cmd/demo/bench_test.go`.
+
+### Demo scrolling
+
+```sh
+go test ./cmd/demo -run '^$' -bench DemoScroll -benchmem -benchtime=120x -count=3
+```
+
+Each iteration sends one wheel event and processes a frame at 900×600.
+The benchmark scrolls down 20 steps and back up 20, so use a multiple of
+40 for comparable runs. `CPU` rasterizes into a persistent canvas using
+the browser host's paint path, but runs as native Go, not WebAssembly.
+`DesktopRecording` records scenes and updates the layer tree without
+rasterizing them. Neither measures GPU submission, presentation or input
+latency. Compare each path against itself, not against the other path.
+
+#### Desktop performance pass (2026-12-31)
+
+Median of three runs on the Ryzen 7 7700X, compared with `25568d1` using
+the same scroll sequence and the previous root setup:
+
+| Path | Before | After | Allocations/frame before → after |
+| --- | ---: | ---: | ---: |
+| Desktop recording | 439 µs | 120 µs | 4,046 → 1,574 |
+| CPU paint | 21.96 ms | 9.46 ms | 31,129 → 9,553 |
+
+A separate instrumented run used the native Vulkan host under headless
+Sway at 1280×800 on the Radeon RX 9070 XT (RADV). Timing wheel dispatch
+through return from the desktop draw callback for 120 frames after 10
+warmups gave 2.57 → 1.17 ms median and 3.26 → 1.76 ms p95. Both runs
+were paced at roughly 16.1 ms between callbacks. This measures host work
+including submission, not GPU completion or input-to-display latency.
 
 ## Baseline
 

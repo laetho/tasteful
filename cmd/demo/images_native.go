@@ -3,8 +3,7 @@
 package main
 
 // Native-only rendering path: the offscreen PNG renderer and the helpers it
-// needs. The browser build omits it because the gg SDF accelerator depends on
-// the native HAL, which the wasm backend does not provide.
+// needs. Browser accelerator registration lives in accelerator_wasm.go.
 
 import (
 	"image"
@@ -115,7 +114,7 @@ func renderContent(theme *tasteful.Theme, width float32) *image.RGBA {
 		offscreen.WithBackground(c.Background),
 		offscreen.WithTheme(theme.AsTheme()),
 	)
-	col := primitives.Box(content(theme)).
+	col := primitives.Box(content(theme, false)).
 		Width(width).
 		Background(c.Background)
 	r.Render(col)
@@ -142,7 +141,7 @@ func renderApp(theme *tasteful.Theme) *image.RGBA {
 		selected: selected,
 		onSelect: func(string) {},
 	}
-	r.Render(&pinned{child: buildUI(theme, sets), width: canvasW, height: canvasH})
+	r.Render(&pinned{child: buildUI(theme, sets, false), width: canvasW, height: canvasH})
 	return r.Image()
 }
 

@@ -1003,7 +1003,7 @@ Components: {
 			trigger: #Prop & {
 				type:        "any"
 				optional:    true
-				description: "Widget that opens the popover."
+				description: "Widget that opens the popover. The overlay anchors to the trigger's on-screen bounds, including scroll offsets."
 			}
 			content: #Prop & {
 				type:        "any"
@@ -1799,7 +1799,7 @@ Components: {
 				type:        "enum"
 				optional:    true
 				values:      ["Top", "Right", "Bottom", "Left"]
-				description: "Preferred side of the trigger."
+				description: "Preferred side of the trigger, measured from its on-screen bounds after the hover delay."
 			}
 		}
 	}

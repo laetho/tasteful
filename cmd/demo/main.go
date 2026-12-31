@@ -18,6 +18,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"runtime"
 
 	"github.com/gogpu/gogpu"
 	"github.com/gogpu/ui/app"
@@ -193,15 +194,29 @@ func runWindowed(initial string) {
 		theme = next
 		sets.selected = key
 		uiApp.SetTheme(theme.AsTheme())
-		uiApp.SetRoot(buildUI(theme, sets))
+		setDemoRoot(uiApp, theme, sets, runtime.GOOS != "js")
 		// The loop is demand-driven, so ask for a frame explicitly.
 		gogpuApp.RequestRedraw()
 	}
 
-	uiApp.SetRoot(buildUI(theme, sets))
+	setDemoRoot(uiApp, theme, sets, runtime.GOOS != "js")
 
 	if err := runHost(gogpuApp, uiApp); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// Desktop composites cached scenes. The browser uses one canvas; its host
+// paints the background on the GPU or clears damaged regions on the CPU.
+func setDemoRoot(a *app.App, theme *tasteful.Theme, sets *colorSets, desktop bool) {
+	root := buildUI(theme, sets, desktop)
+	if !desktop {
+		root.Background(widget.Color{})
+	}
+	a.SetRoot(root)
+	if !desktop {
+		// SetRoot automatically promotes the root to a repaint boundary.
+		root.SetRepaintBoundary(false)
 	}
 }
 
@@ -214,11 +229,13 @@ func runWindowed(initial string) {
 //
 // sets holds the colour-set switcher state. Pass nil to omit the switcher
 // (static renders such as the PNG path).
-func buildUI(theme *tasteful.Theme, sets *colorSets) widget.Widget {
+func buildUI(theme *tasteful.Theme, sets *colorSets, desktop bool) *primitives.BoxWidget {
 	c := theme.Colors
+	rail := sidebar(theme, sets)
+	rail.SetRepaintBoundary(desktop)
 	return primitives.HBox(
-		sidebar(theme, sets),
-		primitives.Expanded(component.ScrollView(theme, content(theme))),
+		rail,
+		primitives.Expanded(component.ScrollView(theme, content(theme, desktop))),
 	).Background(c.Background)
 }
 
@@ -255,11 +272,11 @@ func sidebar(theme *tasteful.Theme, sets *colorSets) *primitives.BoxWidget {
 }
 
 // content builds the scrollable two-column component grid.
-func content(theme *tasteful.Theme) *primitives.BoxWidget {
+func content(theme *tasteful.Theme, desktop bool) *primitives.BoxWidget {
 	c := theme.Colors
 	return primitives.Box(
 		primitives.Text("Components").FontSize(22).Bold().Color(c.Text),
-		row(trainCard(theme)),
+		trainCard(theme, desktop),
 		row(
 			card(theme, "Button", component.Button(theme,
 				button.TextOpt("Submit"),
@@ -420,21 +437,25 @@ func content(theme *tasteful.Theme) *primitives.BoxWidget {
 			)),
 		),
 		row(card(theme, "Popup Menu", popupMenuCard(theme))),
+		// Leave space below both triggers for the live overlay and its gap
+		// before the labelled examples used in the static renders.
 		row(
 			card(theme, "Popover", primitives.Box(
 				primitives.HBox(component.Popover(theme,
 					popover.TriggerWidget(primitives.Text("Open popover").Color(c.Text)),
-					popover.Content(primitives.Text("Popover content").Color(c.Text)),
+					popover.PlacementOpt(popover.BottomStart),
+					popover.Content(primitives.Box(primitives.Text("Popover content").Color(c.Text)).Padding(10)),
 				)).CrossAlign(primitives.CrossAxisStart),
 				staticOverlay(theme, "popover content", "The floating box drawn over the trigger when it is open."),
-			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+			).Gap(48).CrossAlign(primitives.CrossAxisStart)),
 			card(theme, "Tooltip", primitives.Box(
 				primitives.HBox(component.Tooltip(theme,
 					popover.TriggerWidget(primitives.Text("Hover target").Color(c.Text)),
+					popover.PlacementOpt(popover.BottomStart),
 					popover.TooltipText("Helpful hint"),
 				)).CrossAlign(primitives.CrossAxisStart),
 				staticOverlay(theme, "tooltip content", "A short hint that appears beside a focused element."),
-			).Gap(12).CrossAlign(primitives.CrossAxisStart)),
+			).Gap(48).CrossAlign(primitives.CrossAxisStart)),
 		),
 		row(
 			card(theme, "Collapsible", component.Collapsible(theme,
@@ -1065,7 +1086,7 @@ func main() {
 
 // editorDemoReadOnlyCode is the read-only Go snippet shown next to it.
 const editorDemoReadOnlyCode = `func readOnly() int {
-	// Selectable and copyable, but not editable.
+	// Select and copy only.
 	sum := 0
 	for i := 1; i <= 4; i++ {
 		sum += i
@@ -1112,10 +1133,8 @@ func demoScrollRow(theme *tasteful.Theme) widget.Widget {
 
 // card wraps a component in a titled, relative-width card.
 //
-// Every card is a repaint boundary, so an interaction inside it (a slider
-// drag, a switch toggle) invalidates only that card's layer. The render loop
-// then re-records the sidebar and grid scaffolding and re-renders a single
-// card texture, instead of replaying the whole scrollable page per frame.
+// Keep cards plain: their children need fresh screen positions on scroll,
+// and offscreen renders have no compositor for nested list and grid layers.
 func card(theme *tasteful.Theme, title string, content widget.Widget) *primitives.BoxWidget {
 	c := theme.Colors
 	box := primitives.Box(
@@ -1126,12 +1145,6 @@ func card(theme *tasteful.Theme, title string, content widget.Widget) *primitive
 		Gap(12).
 		Rounded(12).
 		BorderStyle(1.5, c.InputBorder)
-	// Deliberately NOT a repaint boundary. gogpu skips drawing descendant
-	// repaint boundaries (ListView's per-item decorators, GridView/DataTable
-	// cells) while a parent boundary is recording its scene, and the offscreen
-	// renderer has no compositor to blit them back — so a boundary card would
-	// render those viewport widgets empty. Keep cards plain so the showcase
-	// renders every widget.
 	return box
 }
 
@@ -1139,8 +1152,14 @@ func card(theme *tasteful.Theme, title string, content widget.Widget) *primitive
 // bar, and three rounded cards each led by a green circular icon badge, title
 // and subtitle (the signature look of the reference image). It composes the
 // existing Tasteful controls so the whole configuration reads as one surface.
-func trainCard(theme *tasteful.Theme) widget.Widget {
+func trainCard(theme *tasteful.Theme, desktop bool) widget.Widget {
 	c := theme.Colors
+	// These three panels have no nested scrolling or compositor layers.
+	// Desktop can move their textures without rasterizing the forms again.
+	model, dataset, run := modelCard(theme), datasetCard(theme), runCard(theme)
+	for _, panel := range []*primitives.BoxWidget{model, dataset, run} {
+		panel.SetRepaintBoundary(desktop)
+	}
 	return primitives.Box(
 		component.PageHeader(theme,
 			component.PageHeaderTitle("Train"),
@@ -1151,17 +1170,14 @@ func trainCard(theme *tasteful.Theme) widget.Widget {
 			{Label: "Current Run", Content: primitives.Text("Current Run").Color(c.Text)},
 			{Label: "History", Content: primitives.Text("History").Color(c.Text)},
 		})).Height(120).CrossAlign(primitives.CrossAxisStart),
-		newResponsiveRow(200, 16,
-			modelCard(theme),
-			datasetCard(theme),
-			runCard(theme),
-		),
+		newResponsiveRow(200, 16, model, dataset, run),
 	).Gap(16).CrossAlign(primitives.CrossAxisStart)
 }
 
 // modelCard is the Model configuration card: model, method, token and target.
-func modelCard(theme *tasteful.Theme) widget.Widget {
+func modelCard(theme *tasteful.Theme) *primitives.BoxWidget {
 	return component.Card(theme,
+		component.CardShadow(0),
 		component.CardHeader(component.CardHeading(theme, "sparkle", "Model", "Pick a base model and method",
 			component.CardHeadingIconSet(phosphor.Set))),
 		component.CardBody(
@@ -1198,9 +1214,10 @@ func modelCard(theme *tasteful.Theme) widget.Widget {
 
 // datasetCard is the Dataset configuration card: an upload dropzone and a set
 // of data options.
-func datasetCard(theme *tasteful.Theme) widget.Widget {
+func datasetCard(theme *tasteful.Theme) *primitives.BoxWidget {
 	c := theme.Colors
 	return component.Card(theme,
+		component.CardShadow(0),
 		component.CardHeader(component.CardHeading(theme, "database", "Dataset", "Select or upload training data",
 			component.CardHeadingIconSet(phosphor.Set))),
 		component.CardBody(
@@ -1220,9 +1237,10 @@ func datasetCard(theme *tasteful.Theme) widget.Widget {
 }
 
 // runCard is the Run configuration card: mode, project, steps, context and rate.
-func runCard(theme *tasteful.Theme) widget.Widget {
+func runCard(theme *tasteful.Theme) *primitives.BoxWidget {
 	c := theme.Colors
 	return component.Card(theme,
+		component.CardShadow(0),
 		component.CardHeader(component.CardHeading(theme, "sliders", "Run", "Tune the training run",
 			component.CardHeadingIconSet(phosphor.Set))),
 		component.CardBody(

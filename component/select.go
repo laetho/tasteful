@@ -476,7 +476,7 @@ func (s *SelectWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) bool
 	switch e.MouseType {
 	case event.MouseEnter:
 		s.hovered = true
-		s.MarkRedrawLocal()
+		s.SetNeedsRedraw(true)
 		ctx.InvalidateRect(s.Bounds())
 		ctx.SetCursor(widget.CursorPointer)
 		return true
@@ -484,7 +484,7 @@ func (s *SelectWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) bool
 		if s.hovered || s.pressed {
 			s.hovered = false
 			s.pressed = false
-			s.MarkRedrawLocal()
+			s.SetNeedsRedraw(true)
 			ctx.InvalidateRect(s.Bounds())
 		}
 		ctx.SetCursor(widget.CursorDefault)
@@ -494,7 +494,7 @@ func (s *SelectWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) bool
 			return false
 		}
 		s.pressed = true
-		s.MarkRedrawLocal()
+		s.SetNeedsRedraw(true)
 		ctx.RequestFocus(s)
 		ctx.InvalidateRect(s.Bounds())
 		return true
@@ -504,7 +504,7 @@ func (s *SelectWidget) handleMouse(ctx widget.Context, e *event.MouseEvent) bool
 		}
 		wasPressed := s.pressed
 		s.pressed = false
-		s.MarkRedrawLocal()
+		s.SetNeedsRedraw(true)
 		ctx.InvalidateRect(s.Bounds())
 		if wasPressed && s.Bounds().Contains(e.Position) {
 			s.openMenu(ctx)
@@ -565,7 +565,7 @@ func (s *SelectWidget) openMenu(ctx widget.Context) bool {
 	}
 	s.open = true
 	s.menu = menu
-	s.MarkRedrawLocal()
+	s.SetNeedsRedraw(true)
 	ctx.InvalidateRect(s.Bounds())
 	return true
 }
