@@ -18,6 +18,11 @@ import (
 type MenuItem struct {
 	// Label is the item text (a section heading for a header).
 	Label string
+	// Secondary is an optional second line. Detailed rows keep their leading
+	// icon when checked and draw the check at the trailing edge.
+	Secondary string
+	// Warning emphasizes a consequential choice without implying deletion.
+	Warning bool
 	// Shortcut is optional trailing shortcut text (e.g. "Ctrl+N"), drawn
 	// right-aligned in the row.
 	Shortcut string
@@ -29,7 +34,7 @@ type MenuItem struct {
 	Checked bool
 	// Disabled dims the item and makes it non-interactive.
 	Disabled bool
-	// Header marks a non-interactive section heading.
+	// Header marks a section heading. A header with OnSelect can open settings.
 	Header bool
 	// Separator marks a horizontal divider row.
 	Separator bool
@@ -203,7 +208,7 @@ func PopupMenu(theme *tasteful.Theme, items []MenuItem, opts ...PopupMenuOption)
 	}
 	for i, it := range items {
 		m.rows[i] = popupMenuRow{item: it, height: m.rowHeightFor(it)}
-		if !it.Header {
+		if !it.Header || it.OnSelect != nil {
 			// A zero-size carrier exposes the item's menu role to assistive
 			// technology. It is a child so the a11y tree walkers find it, but
 			// the menu paints the rows itself and never lays the carriers out.
@@ -371,6 +376,12 @@ func (m *PopupMenuWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	b := m.Bounds()
 	cs := m.cs
 	radius := cardRadius(m.theme)
+	for _, item := range m.items {
+		if item.Secondary != "" {
+			radius = max(radius, m.theme.FontSize(21))
+			break
+		}
+	}
 
 	// Elevation shadow (popover/menu overlay offset), then the surface.
 	shadowBounds := geometry.Rect{
@@ -406,7 +417,7 @@ func (m *PopupMenuWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 			continue
 		}
 
-		if i == m.highlight && m.isSelectable(i) {
+		if i == m.highlight && m.isSelectable(i) && !(it.Checked && it.Secondary != "") {
 			hi := geometry.Rect{
 				Min: geometry.Pt(rect.Min.X+popupMenuHoverInset, rect.Min.Y+popupMenuHoverInset),
 				Max: geometry.Pt(rect.Max.X-popupMenuHoverInset, rect.Max.Y-popupMenuHoverInset),
@@ -425,6 +436,37 @@ func (m *PopupMenuWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 
 		leadX := rect.Min.X + popupMenuPadH
 		labelX := rect.Min.X + popupMenuPadH + gutter
+		if it.Header && it.OnSelect != nil {
+			area := geometry.NewRect(leadX+8, rect.Min.Y, rect.Width()-2*(popupMenuPadH+8), rect.Height())
+			canvas.DrawText(it.Label, area, m.theme.FontSize(tasteful.SizeBody), textColor, false, widget.TextAlignLeft)
+			canvas.DrawText(it.Shortcut, area, m.theme.FontSize(tasteful.SizeBody), cs.Accent, false, widget.TextAlignRight)
+			continue
+		}
+		if it.Secondary != "" {
+			secondary := cs.TextSecondary
+			if it.Warning && !it.Disabled {
+				textColor = cs.SyncBusy
+				secondary = textColor
+			}
+			mid := rect.Center().Y
+			size := m.theme.FontSize(popupMenuIconSize + 6)
+			leadX += 8
+			if !iconEmpty(it.Icon) {
+				icon.Draw(canvas, it.Icon, geometry.NewRect(leadX, mid-size/2, size, size), textColor)
+				labelX = leadX + size + popupMenuIconGap
+			}
+			width := rect.Max.X - popupMenuPadH - size - popupMenuIconGap - labelX
+			line := m.theme.FontSize(popupMenuFontSize + 8)
+			canvas.DrawText(it.Label, geometry.NewRect(labelX, mid-line, width, line), m.theme.FontSize(popupMenuFontSize+1), textColor, false, widget.TextAlignLeft)
+			canvas.DrawText(it.Secondary, geometry.NewRect(labelX, mid, width, line), m.theme.FontSize(tasteful.SizeBody), secondary, false, widget.TextAlignLeft)
+			if it.Checked {
+				x := rect.Max.X - popupMenuPadH - size - 6
+				joint := geometry.Pt(x+size*.38, mid+size*.22)
+				canvas.DrawLine(geometry.Pt(x+size*.14, mid), joint, textColor, 2)
+				canvas.DrawLine(joint, geometry.Pt(x+size*.86, mid-size*.27), textColor, 2)
+			}
+			continue
+		}
 
 		if !it.Header {
 			if it.Checked {
@@ -576,10 +618,13 @@ func (m *PopupMenuWidget) activate(i int, ctx widget.Context) {
 	if !m.isSelectable(i) {
 		return
 	}
-	if m.items[i].OnSelect != nil {
-		m.items[i].OnSelect()
-	}
+	// A callback may push another overlay (e.g. a confirmation). Closing
+	// underneath it would remove that overlay as well.
+	fn := m.items[i].OnSelect
 	m.close(ctx)
+	if fn != nil {
+		fn()
+	}
 }
 
 // move moves the highlight by dir (1 = down, -1 = up), wrapping.
@@ -618,7 +663,13 @@ func (m *PopupMenuWidget) rowHeightFor(it MenuItem) float32 {
 		return popupMenuDefaultSepH
 	}
 	if it.Header {
+		if it.OnSelect != nil {
+			return m.theme.FontSize(54)
+		}
 		return popupMenuDefaultHeaderH
+	}
+	if it.Secondary != "" {
+		return max(m.cfg.rowH, m.theme.FontSize(68))
 	}
 	return m.cfg.rowH
 }
@@ -630,7 +681,7 @@ func (m *PopupMenuWidget) isSelectable(i int) bool {
 		return false
 	}
 	it := m.items[i]
-	return !it.Header && !it.Separator && !it.Disabled
+	return (!it.Header || it.OnSelect != nil) && !it.Separator && !it.Disabled
 }
 
 // firstSelectable returns the index of the first enabled action, or -1.
@@ -998,8 +1049,12 @@ func (a *popupMenuItemAccessible) AccessibilityRole() a11y.Role {
 // AccessibilityLabel returns the item label.
 func (a *popupMenuItemAccessible) AccessibilityLabel() string { return a.item.Label }
 
-// AccessibilityHint returns no hint.
-func (a *popupMenuItemAccessible) AccessibilityHint() string { return "" }
+func (a *popupMenuItemAccessible) AccessibilityHint() string {
+	if a.item.Header {
+		return a.item.Shortcut
+	}
+	return a.item.Secondary
+}
 
 // AccessibilityValue returns no value.
 func (a *popupMenuItemAccessible) AccessibilityValue() string { return "" }
