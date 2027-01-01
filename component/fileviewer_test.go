@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gogpu/ui/core/treeview"
+	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
 
@@ -162,5 +163,30 @@ func TestFileViewerSetRoot(t *testing.T) {
 	}
 	if fv.SelectedPath() != "" {
 		t.Fatalf("selection should reset after SetRoot")
+	}
+}
+
+// TestFileViewerClickSelectsFile drives a real click through the window event
+// path and verifies the tree selects the row and loads its content. It guards
+// against the tree defaulting to SelectionNone, which would render the tree but
+// never select a file on click.
+func TestFileViewerClickSelectsFile(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "main.go"), "package main\n")
+
+	fv := FileViewer(tasteful.New(), dir)
+	a := runApp(t, primitives.VBox(fv), 900, 600)
+
+	// Row 0 is the expanded root dir; row 1 is the only file. itemHeight is 24,
+	// so row 1's centre is 24 + 12 = 36px below the tree's top.
+	sb := fv.treeView.ScreenBounds()
+	p := geometry.Pt(sb.Min.X+sb.Width()/2, sb.Min.Y+24+12)
+	click(a, p)
+
+	if got := fv.SelectedPath(); got != filepath.Join(dir, "main.go") {
+		t.Fatalf("selected path = %q, want %q", got, filepath.Join(dir, "main.go"))
+	}
+	if fv.content == nil {
+		t.Fatalf("expected content to be loaded after clicking a file")
 	}
 }

@@ -240,6 +240,7 @@ func (w *FileViewerWidget) buildSplit() {
 		treeview.ItemHeight(24),
 		treeview.IndentWidth(16),
 		treeview.ShowLines(true),
+		treeview.SelectionModeOpt(treeview.SelectionSingle),
 		treeview.SelectedNodeSignal(w.selSig),
 		treeview.OnSelect(func(node *treeview.TreeNode) { w.selectFileNode(node) }),
 		treeview.A11yLabel(w.cfg.a11yLabel),
