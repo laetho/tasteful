@@ -182,11 +182,20 @@ func TestFileViewerClickSelectsFile(t *testing.T) {
 	sb := fv.treeView.ScreenBounds()
 	p := geometry.Pt(sb.Min.X+sb.Width()/2, sb.Min.Y+24+12)
 	click(a, p)
+	// The click selects the row and marks the content pane for re-layout; frame
+	// again so the layout pass rebuilds the body (the app's render loop does this
+	// on the next frame).
+	a.Window().Frame()
 
 	if got := fv.SelectedPath(); got != filepath.Join(dir, "main.go") {
 		t.Fatalf("selected path = %q, want %q", got, filepath.Join(dir, "main.go"))
 	}
 	if fv.content == nil {
 		t.Fatalf("expected content to be loaded after clicking a file")
+	}
+	// The content pane must have re-laid out (its version tracks the viewer's
+	// contentVersion) so the body reflects the selection rather than the hint.
+	if fv.contentPane == nil || fv.contentPane.version != fv.contentVersion {
+		t.Fatalf("content pane did not rebuild after click: version=%d contentVersion=%d", fv.contentPane.version, fv.contentVersion)
 	}
 }

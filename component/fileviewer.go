@@ -284,6 +284,14 @@ func (w *FileViewerWidget) selectFileNode(node *treeview.TreeNode) {
 		}
 	}
 	w.contentVersion++
+	// Invalidate the content pane's layout (which propagates upward through the
+	// split) so its Layout runs and rebuilds the body for the new selection. A
+	// plain MarkNeedsLayout on the viewer would leave the split's cache valid,
+	// so the content pane would never re-layout and would keep showing the
+	// previous (or empty) body.
+	if w.contentPane != nil {
+		w.contentPane.MarkNeedsLayout()
+	}
 	w.MarkNeedsLayout()
 	w.SetNeedsRedraw(true)
 }
