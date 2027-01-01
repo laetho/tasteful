@@ -22,15 +22,22 @@ const (
 
 // switchConfig holds the resolved options for a [Switch].
 type switchConfig struct {
-	on       bool
-	onChange func(bool)
-	label    string
-	fontSize float32
-	disabled bool
+	on         bool
+	controlled bool
+	onChange   func(bool)
+	label      string
+	fontSize   float32
+	disabled   bool
 }
 
 // SwitchOption configures a [Switch].
 type SwitchOption func(*switchConfig)
+
+// SwitchControlled requests changes without committing them locally. The owner
+// supplies the confirmed state via SwitchOn when rebuilding the control.
+func SwitchControlled() SwitchOption {
+	return func(c *switchConfig) { c.controlled = true }
+}
 
 // SwitchOn sets the initial on/off state.
 func SwitchOn(v bool) SwitchOption {
@@ -78,6 +85,8 @@ func Switch(theme *tasteful.Theme, opts ...SwitchOption) widget.Widget {
 	cfg.fontSize = theme.FontSize(cfg.fontSize)
 
 	s := &switchWidget{theme: theme, cfg: cfg}
+	s.SetVisible(true)
+	s.SetEnabled(!cfg.disabled)
 	if cfg.on {
 		s.pos = 1
 	}
@@ -237,12 +246,19 @@ func (s *switchWidget) Event(ctx widget.Context, e event.Event) bool {
 	return false
 }
 
+func (s *switchWidget) IsFocusable() bool {
+	return s.IsVisible() && s.IsEnabled() && !s.cfg.disabled
+}
+
 // toggle flips the state and notifies the listener.
 func (s *switchWidget) toggle(ctx widget.Context) {
-	s.cfg.on = !s.cfg.on
-	s.schedule(ctx)
+	next := !s.cfg.on
+	if !s.cfg.controlled {
+		s.cfg.on = next
+		s.schedule(ctx)
+	}
 	if s.cfg.onChange != nil {
-		s.cfg.onChange(s.cfg.on)
+		s.cfg.onChange(next)
 	}
 }
 

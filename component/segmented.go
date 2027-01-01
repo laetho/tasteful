@@ -153,6 +153,8 @@ func Segmented(theme *tasteful.Theme, opts ...SegmentedOption) widget.Widget {
 	cfg.fontSize = theme.FontSize(cfg.fontSize)
 
 	s := &segmentedWidget{theme: theme, cfg: cfg}
+	s.SetVisible(true)
+	s.SetEnabled(!cfg.disabled)
 	s.inset, s.baseHeight, s.itemPadX = segmentedGeometry(cfg.size)
 	s.labels = make([]*primitives.TextWidget, len(cfg.items))
 	s.labelTexts = make([]string, len(cfg.items))
@@ -423,6 +425,10 @@ func (s *segmentedWidget) advance(ctx widget.Context) {
 	if s.anim != target {
 		s.schedule(ctx)
 	}
+}
+
+func (s *segmentedWidget) IsFocusable() bool {
+	return s.IsVisible() && s.IsEnabled() && !s.cfg.disabled && len(s.cfg.items) > 0
 }
 
 // Event handles pointer and keyboard selection.

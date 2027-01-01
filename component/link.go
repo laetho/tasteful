@@ -99,7 +99,10 @@ func Link(theme *tasteful.Theme, label string, onClick func(), opts ...LinkOptio
 		text = text.Bold()
 	}
 
-	return &linkWidget{text: text, cfg: cfg, label: label, onClick: onClick}
+	l := &linkWidget{text: text, cfg: cfg, label: label, onClick: onClick}
+	l.SetVisible(true)
+	l.SetEnabled(true)
+	return l
 }
 
 // linkWidget draws a text label and handles click, hover, and keyboard
@@ -127,9 +130,13 @@ func (l *linkWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 	l.text.SetBounds(b)
 	l.text.Draw(ctx, canvas)
 
-	if l.cfg.underline || (!l.cfg.noUnderline && l.hover) {
+	if l.IsFocused() || l.cfg.underline || (!l.cfg.noUnderline && l.hover) {
 		canvas.DrawRect(geometry.NewRect(b.Min.X, b.Max.Y-1, b.Width(), 1), l.color())
 	}
+}
+
+func (l *linkWidget) IsFocusable() bool {
+	return l.IsVisible() && l.IsEnabled() && l.onClick != nil
 }
 
 // Event handles hover, click, and keyboard activation.

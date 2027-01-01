@@ -284,5 +284,8 @@ func (a *ScrollAreaWidget) seek(next float32) bool {
 		return false
 	}
 	a.cfg.offset.Set(next)
+	if a.cfg.onScroll != nil {
+		a.cfg.onScroll(next)
+	}
 	return true
 }

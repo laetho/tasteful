@@ -350,6 +350,32 @@ func TestDialog_BackdropDismissAndAction(t *testing.T) {
 	}
 }
 
+func TestDialogActionRequiresPrimaryReleaseInside(t *testing.T) {
+	ctx, om := newDialogTestContext(geometry.Sz(800, 600))
+	calls := 0
+	d := Dialog(tasteful.New(), DialogActions(
+		dialog.Action{Label: "Cancel", Default: true},
+		dialog.Action{Label: "Delete", Variant: tasteful.DialogActionDanger, OnClick: func() { calls++ }},
+	))
+	d.Show(ctx)
+	frameDialogSurface(t, om.pushed, ctx)
+	s := om.pushed.(*dialogSurface)
+	deleteAt := s.actionRects[1].Center()
+	cancelAt := s.actionRects[0].Center()
+	s.Event(ctx, event.NewMouseEvent(event.MousePress, event.ButtonRight, event.ButtonStateRight, deleteAt, deleteAt, event.ModNone))
+	s.Event(ctx, event.NewMouseEvent(event.MouseRelease, event.ButtonRight, 0, deleteAt, deleteAt, event.ModNone))
+	s.Event(ctx, event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, deleteAt, deleteAt, event.ModNone))
+	s.Event(ctx, event.NewMouseEvent(event.MouseRelease, event.ButtonLeft, 0, cancelAt, cancelAt, event.ModNone))
+	s.Event(ctx, event.NewMouseEvent(event.MousePress, event.ButtonLeft, event.ButtonStateLeft, deleteAt, deleteAt, event.ModNone))
+	if calls != 0 || !d.IsOpen() {
+		t.Fatal("secondary click, drag-away or press activated an action")
+	}
+	s.Event(ctx, event.NewMouseEvent(event.MouseRelease, event.ButtonLeft, 0, deleteAt, deleteAt, event.ModNone))
+	if calls != 1 || d.IsOpen() {
+		t.Fatal("primary release inside did not activate exactly once and close")
+	}
+}
+
 func TestDialog_ActionButtonActivatesAndCloses(t *testing.T) {
 	activated := false
 	closed := false

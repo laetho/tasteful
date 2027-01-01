@@ -159,6 +159,13 @@ func (w *DialogWidget) doClose(ctx widget.Context) {
 	w.SetVisible(false)
 
 	if w.surface != nil {
+		prev := w.surface.previous
+		if f := ctx.FocusedWidget(); f != nil && f != prev && w.surface.focusIndex < 0 {
+			ctx.ReleaseFocus(f)
+		}
+		if prev != nil && ctx.FocusedWidget() == nil {
+			ctx.RequestFocus(prev)
+		}
 		if om := ctx.OverlayManager(); om != nil {
 			om.RemoveOverlay(w.surface)
 		}
@@ -272,14 +279,20 @@ func (w *DialogWidget) dialogContentBounds(dialogBounds geometry.Rect) geometry.
 // dialog's keyboard and mouse interaction (focus, actions, Escape, backdrop).
 type dialogSurface struct {
 	widget.WidgetBase
-	dialog     *DialogWidget
-	ctx        widget.Context
-	focusIndex int // index of the focused action button (-1 = none)
+	dialog      *DialogWidget
+	ctx         widget.Context
+	focusIndex  int // index of the focused action button (-1 = none)
+	previous    widget.Widget
+	actionRects []geometry.Rect
+	pressed     int
 }
 
 // newDialogSurface creates an overlay surface for the dialog.
 func newDialogSurface(d *DialogWidget, ctx widget.Context) *dialogSurface {
-	s := &dialogSurface{dialog: d, ctx: ctx, focusIndex: -1}
+	s := &dialogSurface{dialog: d, ctx: ctx, focusIndex: -1, pressed: -1, previous: ctx.FocusedWidget()}
+	if d.contentArea != nil {
+		s.AddChild(d.contentArea)
+	}
 	s.SetVisible(true)
 	s.SetEnabled(true)
 
@@ -315,15 +328,18 @@ func (s *dialogSurface) Draw(ctx widget.Context, canvas widget.Canvas) {
 	windowSize := ctx.WindowSize()
 	dialogBounds := d.computeBounds(ctx, windowSize)
 	actionRects := computeActionRects(canvas, dialogBounds, d.cfg.actions)
+	s.actionRects = actionRects
 
 	d.resolvePainter().PaintDialog(canvas, dialog.PaintState{
 		Title:       d.cfg.title,
 		HasContent:  d.cfg.content != nil,
 		Actions:     d.cfg.actions,
-		Focused:     s.focusIndex >= 0,
 		Bounds:      dialogBounds,
 		ActionRects: actionRects,
 	})
+	if s.focusIndex >= 0 && s.focusIndex < len(actionRects) {
+		canvas.StrokeRoundRect(actionRects[s.focusIndex], colorsOf(d.theme).Accent, 5, tasteful.FocusRingWidth)
+	}
 
 	if d.cfg.content != nil {
 		contentBounds := d.dialogContentBounds(dialogBounds)
@@ -348,6 +364,9 @@ func (s *dialogSurface) Event(ctx widget.Context, e event.Event) bool {
 	case *event.WheelEvent:
 		return s.handleWheelEvent(ctx, ev)
 	default:
+		if s.focusIndex < 0 && s.dialog.contentArea != nil {
+			s.dialog.contentArea.Event(ctx, e)
+		}
 		return true // modal: consume all
 	}
 }
@@ -369,6 +388,10 @@ func (s *dialogSurface) handleWheelEvent(ctx widget.Context, e *event.WheelEvent
 
 func (s *dialogSurface) handleKeyEvent(ctx widget.Context, e *event.KeyEvent) bool {
 	d := s.dialog
+	if s.focusIndex < 0 && d.contentArea != nil && e.Key != event.KeyEscape && e.Key != event.KeyTab {
+		d.contentArea.Event(ctx, e)
+		return true
+	}
 
 	if e.KeyType != event.KeyPress && e.KeyType != event.KeyRepeat {
 		return true // consume but ignore releases
@@ -400,11 +423,33 @@ func (s *dialogSurface) handleKeyEvent(ctx widget.Context, e *event.KeyEvent) bo
 func (s *dialogSurface) handleMouseEvent(ctx widget.Context, e *event.MouseEvent) bool {
 	d := s.dialog
 
-	if e.MouseType != event.MousePress {
-		return true // consume but only act on press
+	if e.MouseType == event.MouseRelease && e.Button == event.ButtonLeft && s.pressed >= 0 {
+		i := s.pressed
+		s.pressed = -1
+		if i < len(s.actionRects) && s.actionRects[i].Contains(e.Position) {
+			if fn := d.cfg.actions[i].OnClick; fn != nil {
+				fn()
+			}
+			d.doClose(ctx)
+		}
+		return true
 	}
 
 	dialogBounds := d.computeBounds(ctx, ctx.WindowSize())
+	if e.MouseType == event.MousePress && e.Button == event.ButtonLeft {
+		s.pressed = -1
+	}
+	if d.contentArea != nil && d.dialogContentBounds(dialogBounds).Contains(e.Position) {
+		if e.MouseType == event.MousePress && e.Button == event.ButtonLeft {
+			s.focusIndex = -1
+			s.SetNeedsRedraw(true)
+		}
+		d.contentArea.Event(ctx, e)
+		return true
+	}
+	if e.MouseType != event.MousePress || e.Button != event.ButtonLeft {
+		return true
+	}
 
 	if !dialogBounds.Contains(e.Position) {
 		// Click on the backdrop.
@@ -414,36 +459,59 @@ func (s *dialogSurface) handleMouseEvent(ctx widget.Context, e *event.MouseEvent
 		return true
 	}
 
-	if len(d.cfg.actions) > 0 {
-		actionRects := computeActionRects(nil, dialogBounds, d.cfg.actions)
-		for i, r := range actionRects {
-			if r.Contains(e.Position) {
-				action := d.cfg.actions[i]
-				if action.OnClick != nil {
-					action.OnClick()
-				}
-				d.doClose(ctx)
-				break
-			}
+	for i, r := range s.actionRects {
+		if r.Contains(e.Position) {
+			s.pressed = i
+			break
 		}
 	}
 	return true
 }
 
 func (s *dialogSurface) cycleFocus(ctx widget.Context, reverse bool) {
-	n := len(s.dialog.cfg.actions)
+	var fields []widget.Widget
+	var collect func(widget.Widget)
+	collect = func(w widget.Widget) {
+		if f, ok := w.(widget.Focusable); ok && f.IsFocusable() {
+			fields = append(fields, w)
+			return
+		}
+		for _, child := range w.Children() {
+			collect(child)
+		}
+	}
+	if s.dialog.cfg.content != nil {
+		collect(s.dialog.cfg.content)
+	}
+	n := len(fields) + len(s.dialog.cfg.actions)
 	if n == 0 {
 		return
 	}
-	if reverse {
-		s.focusIndex--
-		if s.focusIndex < 0 {
-			s.focusIndex = n - 1
+	index := len(fields) + s.focusIndex
+	if s.focusIndex < 0 {
+		index = -1
+		for i, field := range fields {
+			if ctx.IsFocused(field) {
+				index = i
+				break
+			}
 		}
+	}
+	if reverse {
+		if index < 0 {
+			index = 0
+		}
+		index = (index + n - 1) % n
 	} else {
-		s.focusIndex++
-		if s.focusIndex >= n {
-			s.focusIndex = 0
+		index = (index + 1) % n
+	}
+	if index < len(fields) {
+		s.focusIndex = -1
+		ctx.RequestFocus(fields[index])
+	} else {
+		s.focusIndex = index - len(fields)
+		if f := ctx.FocusedWidget(); f != nil && f != s.previous {
+			ctx.ReleaseFocus(f)
 		}
 	}
 	s.SetNeedsRedraw(true)
