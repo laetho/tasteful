@@ -8,6 +8,7 @@ import (
 	"github.com/gogpu/ui/widget"
 
 	"github.com/laetho/tasteful"
+	"github.com/laetho/tasteful/internal/iconhint"
 )
 
 // Icon size constants mirror a compact four-step scale (sm/md/lg/xl), expressed in
@@ -71,7 +72,21 @@ func IconFromData(theme *tasteful.Theme, data icon.IconData, opts ...icon.IconOp
 	all := make([]icon.IconOption, 0, len(opts)+1)
 	all = append(all, icon.Color(iconTextColor(theme)))
 	all = append(all, opts...)
-	return icon.NewIcon(data, all...)
+	w := icon.NewIcon(data, all...)
+	if iconhint.Eligible(data) {
+		return &hintedIcon{w}
+	}
+	return w
+}
+
+// Keep the native widget's layout, color signal, and accessibility behavior.
+// Only the draw step knows the actual constrained bounds and display scale.
+type hintedIcon struct{ *icon.IconWidget }
+
+func (w *hintedIcon) Draw(_ widget.Context, canvas widget.Canvas) {
+	if w.IsVisible() {
+		tasteful.DrawIcon(canvas, w.Data(), w.Bounds(), w.IconColor())
+	}
 }
 
 // IconSVG returns the icon as standalone SVG markup, or "" when the data

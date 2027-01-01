@@ -452,7 +452,7 @@ func (m *PopupMenuWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 			size := m.theme.FontSize(popupMenuIconSize + 6)
 			leadX += 8
 			if !iconEmpty(it.Icon) {
-				icon.Draw(canvas, it.Icon, geometry.NewRect(leadX, mid-size/2, size, size), textColor)
+				tasteful.DrawIcon(canvas, it.Icon, geometry.NewRect(leadX, mid-size/2, size, size), textColor)
 				labelX = leadX + size + popupMenuIconGap
 			}
 			width := rect.Max.X - popupMenuPadH - size - popupMenuIconGap - labelX
@@ -480,7 +480,7 @@ func (m *PopupMenuWidget) Draw(ctx widget.Context, canvas widget.Canvas) {
 					Min: geometry.Pt(leadX, rect.Min.Y+(rect.Height()-popupMenuIconSize)/2),
 					Max: geometry.Pt(leadX+popupMenuIconSize, rect.Min.Y+(rect.Height()+popupMenuIconSize)/2),
 				}
-				icon.Draw(canvas, it.Icon, ir, textColor)
+				tasteful.DrawIcon(canvas, it.Icon, ir, textColor)
 			}
 		}
 

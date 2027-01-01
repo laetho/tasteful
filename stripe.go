@@ -3,7 +3,6 @@ package tasteful
 import (
 	"github.com/gogpu/ui/core/stripe"
 	"github.com/gogpu/ui/geometry"
-	"github.com/gogpu/ui/icon"
 	"github.com/gogpu/ui/widget"
 )
 
@@ -51,7 +50,7 @@ func (p StripePainter) PaintButton(canvas widget.Canvas, state stripe.ButtonPain
 	}
 
 	iconBounds := stripeButtonIconBounds(state.Bounds, state.ShowLabel)
-	icon.Draw(canvas, state.Icon, iconBounds, fg)
+	DrawIcon(canvas, state.Icon, iconBounds, fg)
 
 	if state.ShowLabel && state.Label != "" {
 		canvas.PushClip(state.Bounds)

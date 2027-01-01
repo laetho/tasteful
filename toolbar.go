@@ -3,7 +3,6 @@ package tasteful
 import (
 	"github.com/gogpu/ui/core/toolbar"
 	"github.com/gogpu/ui/geometry"
-	"github.com/gogpu/ui/icon"
 	"github.com/gogpu/ui/widget"
 )
 
@@ -51,7 +50,7 @@ func (p ToolbarPainter) PaintButtonItem(canvas widget.Canvas, state toolbar.Pain
 	if iBounds.IsEmpty() {
 		iBounds = toolbarIconBoundsForItem(state.Bounds, state.ShowLabel)
 	}
-	icon.Draw(canvas, state.Icon, iBounds, fg)
+	DrawIcon(canvas, state.Icon, iBounds, fg)
 
 	if state.ShowLabel && state.Label != "" {
 		tBounds := state.TextBounds

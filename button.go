@@ -178,7 +178,7 @@ func (p ButtonPainter) PaintButton(canvas widget.Canvas, state button.PaintState
 		size := p.iconSize()
 		iconX := state.Bounds.Min.X + (state.Bounds.Width()-size)/2
 		iconY := state.Bounds.Min.Y + (state.Bounds.Height()-size)/2
-		icon.Draw(canvas, *p.LeadingIcon, geometry.NewRect(iconX, iconY, size, size), fg)
+		DrawIcon(canvas, *p.LeadingIcon, geometry.NewRect(iconX, iconY, size, size), fg)
 		if state.Focused && !disabled {
 			drawFocusIndicator(canvas, state.Bounds, radius, colors)
 		}
@@ -189,7 +189,7 @@ func (p ButtonPainter) PaintButton(canvas widget.Canvas, state button.PaintState
 		padX, _ := basePadding(state.Size)
 		iconX := state.Bounds.Min.X + padX
 		iconY := state.Bounds.Min.Y + (state.Bounds.Height()-size)/2
-		icon.Draw(canvas, *p.LeadingIcon, geometry.NewRect(iconX, iconY, size, size), fg)
+		DrawIcon(canvas, *p.LeadingIcon, geometry.NewRect(iconX, iconY, size, size), fg)
 		remaining := state.Bounds.Width() - padX*2 - size - leadingIconGap
 		if remaining < 0 {
 			remaining = 0

@@ -93,7 +93,7 @@ func (b *cardBadgeWidget) Draw(_ widget.Context, canvas widget.Canvas) {
 		r.Min.Y+(r.Height()-iconSize)/2,
 		iconSize, iconSize,
 	)
-	icon.Draw(canvas, b.data, iconBounds, b.fg)
+	tasteful.DrawIcon(canvas, b.data, iconBounds, b.fg)
 }
 
 // Event does not consume input.

@@ -22,6 +22,8 @@ import (
 	"sync"
 
 	"github.com/gogpu/ui/icon"
+
+	"github.com/laetho/tasteful/internal/iconhint"
 )
 
 // Set is the Phosphor icon set.
@@ -47,6 +49,7 @@ func (source) Get(name string) (icon.IconData, bool) {
 		return icon.IconData{}, false
 	}
 	data := icon.FromSVG(name, ViewBox, path)
+	iconhint.Register(data)
 	cache.Store(name, data)
 	return data, true
 }
