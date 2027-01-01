@@ -370,14 +370,14 @@ func (w *FileViewerWidget) renderBody(path string, data []byte) widget.Widget {
 			pretty = string(data)
 		}
 		return tasteful.CodeBare(pretty, "json", w.theme, base*0.87)
-	default:
+	case fileKindUnknown:
 		if w.cfg.renderer != nil {
 			if body := w.cfg.renderer(path, data); body != nil {
 				return body
 			}
 		}
-		return primitives.Text(string(data)).FontSize(base).FontFamily(w.theme.Mono()).Color(w.theme.Colors.Text)
 	}
+	return tasteful.CodeBare(string(data), "", w.theme, base)
 }
 
 // Layout lays out the split to fill the viewer's bounds. In an unbounded-height
@@ -604,15 +604,8 @@ func defaultLanguageFor(path string) string {
 // prettyJSON reformats JSON bytes with two-space indentation. It returns the
 // original bytes when the input is not valid JSON.
 func prettyJSON(raw []byte) (string, error) {
-	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return "", err
-	}
 	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetIndent("", "  ")
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
+	if err := json.Indent(&b, raw, "", "  "); err != nil {
 		return "", err
 	}
 	return strings.TrimRight(b.String(), "\n"), nil
